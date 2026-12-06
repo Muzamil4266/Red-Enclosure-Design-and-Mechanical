@@ -11,6 +11,7 @@ First run only: components that already exist in the old storage (the `component
 components_part1.py / components_part2.py / data.py / data2.py files) are copied into the database once. Those old
 files are only READ, never changed or written, and are not used again afterwards.
 """
+import app_paths
 import os
 import io
 import re
@@ -26,7 +27,7 @@ from collections.abc import MutableMapping
 from PIL import Image
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_FILE = os.path.join(BASE_DIR, "components.db")
+DB_FILE = app_paths.user_path("components.db")
 OLD_STORE_INDEX = os.path.join(BASE_DIR, "components_store", "index.json")
 OLD_STORE_DIR = os.path.join(BASE_DIR, "components_store")
 OLD_PY_FILES = ("components_part1.py", "components_part2.py", "data.py", "data2.py")  # read once, never written

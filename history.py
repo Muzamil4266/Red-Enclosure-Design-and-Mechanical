@@ -1,3 +1,4 @@
+import app_paths
 import os
 import io
 import json
@@ -6,7 +7,7 @@ from PIL import Image
 import customtkinter as ctk
 from components_data import EMBEDDED_COMPONENTS
 
-PROJECTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "saved_projects")
+PROJECTS_DIR = app_paths.user_path("saved_projects")
 AUTOSAVE_IDLE_MS = 3000  # the workspace is saved once the user has stopped working for this long
 
 

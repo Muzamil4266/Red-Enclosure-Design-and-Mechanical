@@ -1,3 +1,4 @@
+import app_paths
 import os
 import re
 import json
@@ -8,7 +9,7 @@ import customtkinter as ctk
 from send2trash import send2trash
 from tkinter import simpledialog, messagebox
 
-PROJECTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "saved_projects")
+PROJECTS_DIR = app_paths.user_path("saved_projects")
 APP_TITLE = "Red Enclosure"
 MAX_PROJECTS_BYTES = 4 * 1024 ** 3  # (PCB maps are big lossless PNGs)  # oldest projects are auto-deleted beyond this
 

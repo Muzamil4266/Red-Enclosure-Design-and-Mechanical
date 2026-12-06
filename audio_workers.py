@@ -4,6 +4,7 @@ audio_workers.py  (part 2 of 3 of Audio-to-Text)
 Model scanner, download handlers, engine management, Whisper runners, VAD,
 language detection, and job execution pipeline (full job & 1-min trial).
 """
+import app_paths
 import os
 import json
 import time
@@ -52,6 +53,7 @@ def search_roots():
     hf = os.environ.get("HF_HOME") or os.path.join(home, ".cache", "huggingface")
     roots = [(MODELS_DIR, 2),
              (os.environ.get("HUGGINGFACE_HUB_CACHE") or os.path.join(hf, "hub"), 4),
+             (app_paths.resource_path("models"), 2),
              (APP_DIR, 3)]
     for sub in ("models", "Models", "Desktop", "Documents", "Downloads", ".cache",
                 os.path.join("AppData", "Local"), os.path.join("AppData", "Roaming"), "OneDrive"):

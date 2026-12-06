@@ -5,6 +5,7 @@ Constants, data classes, time formatting, process priority/power management,
 audio decoding (av), video-to-WAV conversion, and streaming TxtWriter.
 No GUI or model loading dependencies here.
 """
+import app_paths
 import os
 import sys
 import re
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0] if getattr(sys, "frozen", False) else __file__))
+APP_DIR = app_paths.user_dir()
 MODELS_DIR = os.path.join(APP_DIR, "models")                 # where missing models are downloaded to
 CONVERTED_DIR = os.path.join(APP_DIR, "converted")           # WAV files made from videos
 MODEL_INDEX_PATH = os.path.join(APP_DIR, "audio_to_text_models.json")   # remembers where models were found

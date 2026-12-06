@@ -14,10 +14,11 @@ import hashlib
 import zipfile
 import subprocess
 import urllib.request
+import app_paths
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TOOLS_DIR = os.path.join(BASE_DIR, "scrcpy_tools")
-SETTINGS_FILE = os.path.join(TOOLS_DIR, "paths.json")
+SETTINGS_FILE = app_paths.user_path("scrcpy_paths.json")  # writable, survives updates
 IS_WIN = os.name == "nt"
 EXE = ".exe" if IS_WIN else ""
 NOWIN = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
@@ -92,6 +93,7 @@ def _candidate_dirs():
         out.append(p)
 
   add(*glob.glob(os.path.join(TOOLS_DIR, "*")), *glob.glob(os.path.join(TOOLS_DIR, "*", "*")))
+  add(os.path.join(BASE_DIR, "platform-tools"))  # bundled adb
   add(*[p for p in env.get("PATH", "").split(os.pathsep) if p])
   for root in (env.get("LOCALAPPDATA"), env.get("ProgramFiles"), env.get("ProgramFiles(x86)"), "C:\\"):
     if root:

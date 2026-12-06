@@ -7,6 +7,7 @@ Full-Screen Workspace Recording with:
   * Detailed path auto-save, single-window overlay panels (Settings, Recordings List, built-in video player)
   * 10 GB auto-cleanup storage limit
 """
+import app_paths
 import os
 import re
 import time
@@ -21,7 +22,7 @@ from PIL import Image, ImageTk, ImageGrab
 import cv2
 import numpy as np
 
-RECORDINGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recordings")
+RECORDINGS_DIR = app_paths.user_path("recordings")
 MAX_STORAGE_BYTES = 10 * 1024 * 1024 * 1024  # 10 GB limit
 
 PANEL_BG = "#181818"

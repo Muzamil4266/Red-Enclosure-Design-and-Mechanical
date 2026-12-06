@@ -4,11 +4,12 @@ settings_schema.py  (part 1 of 3 of Settings Mixin)
 Schema definitions, default configurations, color palettes, button options,
 and data validation coercion functions for Red Enclosure settings.
 """
+import app_paths
 import os
 import re
 from canvas_ui_setup import BTN_BLUE
 
-SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.json")
+SETTINGS_FILE = app_paths.user_path("settings.json")
 
 CANVAS_W = 11520   # full canvas width (and height in Mode 3)
 CENTER_X = 5760    # horizontal centre of the canvas

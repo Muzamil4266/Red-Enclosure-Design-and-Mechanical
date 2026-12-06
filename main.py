@@ -2,6 +2,24 @@
 Red Enclosure
 Main Entry Point
 """
+import os
+import sys
+
+# Frozen EXE: tools started as  [sys.executable, "<script>.py", ...]  (video editor, realistic eye)
+# must run that script, not open a second copy of the main app.
+if (getattr(sys, "frozen", False) and len(sys.argv) > 1
+        and sys.argv[1].lower().endswith(".py") and os.path.isfile(sys.argv[1])):
+    import runpy
+    _script = os.path.abspath(sys.argv[1])
+    sys.argv = sys.argv[1:]
+    sys.path.insert(0, os.path.dirname(_script))
+    runpy.run_path(_script, run_name="__main__")
+    sys.exit(0)
+
+# Seed user data BEFORE any module import (components_data may open the DB at import time).
+import app_paths
+app_paths.seed_user_data()
+
 import multiprocessing as mp
 import customtkinter as ctk
 
@@ -46,9 +64,22 @@ from serialization_core import SerializationCoreMixin
 from serialization_projects import SerializationProjectsMixin
 from history import HistoryManagerMixin
 
+import app_paths
+
 
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
+
+
+def _set_app_user_model_id():
+    """Own taskbar identity so Windows shows our icon, not python/generic one."""
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            "MuzamilKhan.RedEnclosure"
+        )
+    except Exception:
+        pass
 
 
 class DesignAndMechanicalDevelopment(
@@ -95,6 +126,11 @@ class DesignAndMechanicalDevelopment(
         super().__init__()
         self.title("Red Enclosure")
         self.geometry("1500x950")
+
+        # Window icon. CTk re-applies its own default icon ~200ms after start,
+        # so set now AND again after that delay.
+        self._apply_window_icon()
+        self.after(300, self._apply_window_icon)
 
         self.mode = "select"
         self.pen_color = "#e74c3c"
@@ -152,6 +188,26 @@ class DesignAndMechanicalDevelopment(
         self._previous_close_cmd = self.protocol("WM_DELETE_WINDOW")
         self.protocol("WM_DELETE_WINDOW", self.on_app_close)
 
+    def _apply_window_icon(self):
+        """Frozen: icon embedded in EXE. Source run: app_icon.ico next to main.py."""
+        candidates = []
+        if getattr(sys, "frozen", False):
+            candidates.append(sys.executable)
+            meipass = getattr(sys, "_MEIPASS", None)
+            if meipass:
+                candidates.append(os.path.join(meipass, "app_icon.ico"))
+        else:
+            candidates.append(
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "app_icon.ico")
+            )
+        for path in candidates:
+            try:
+                if os.path.exists(path):
+                    self.iconbitmap(path)
+                    return
+            except Exception:
+                continue
+
     def _on_window_unmap(self, event):
         if event.widget is self:
             try:
@@ -182,8 +238,8 @@ class DesignAndMechanicalDevelopment(
                 pass
         self.destroy()
 
-
 if __name__ == "__main__":
-    mp.freeze_support()
+    mp.freeze_support()              # MUST be first
+    _set_app_user_model_id()
     app = DesignAndMechanicalDevelopment()
     app.mainloop()
