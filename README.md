@@ -92,3 +92,13 @@ Contributions, bug reports, module improvements, and test cases are welcome:
 ## License
 This project is licensed under the GPL License — see the LICENSE file for details.
 
+
+## Visual Representations
+
+<table>
+<tr><td align='center'><img src='visuals/Visual%20Representation%201.png' width='240'><br><sub>Visual Representation 1</sub></td><td align='center'><img src='visuals/Visual%20Representation%202.png' width='240'><br><sub>Visual Representation 2</sub></td><td align='center'><img src='visuals/Visual%20Representation%203.png' width='240'><br><sub>Visual Representation 3</sub></td></tr>
+<tr><td align='center'><img src='visuals/Visual%20Representation%204.png' width='240'><br><sub>Visual Representation 4</sub></td><td align='center'><img src='visuals/Visual%20Representation%205.png' width='240'><br><sub>Visual Representation 5</sub></td><td align='center'><img src='visuals/Visual%20Representation%206.png' width='240'><br><sub>Visual Representation 6</sub></td></tr>
+<tr><td align='center'><img src='visuals/Visual%20Representation%207.png' width='240'><br><sub>Visual Representation 7</sub></td><td align='center'><img src='visuals/Visual%20Representation%208.png' width='240'><br><sub>Visual Representation 8</sub></td><td align='center'><img src='visuals/Visual%20Representation%209.png' width='240'><br><sub>Visual Representation 9</sub></td></tr>
+<tr><td align='center'><img src='visuals/Visual%20Representation%2010.png' width='240'><br><sub>Visual Representation 10</sub></td><td align='center'><img src='visuals/Visual%20Representation%2011.png' width='240'><br><sub>Visual Representation 11</sub></td><td align='center'><img src='visuals/Visual%20Representation%2012.png' width='240'><br><sub>Visual Representation 12</sub></td></tr>
+<tr><td align='center'><img src='visuals/Visual%20Representation%2013.png' width='240'><br><sub>Visual Representation 13</sub></td><td align='center'><img src='visuals/Visual%20Representation%2014.png' width='240'><br><sub>Visual Representation 14</sub></td></tr>
+</table>
