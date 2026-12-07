@@ -1,23 +1,4 @@
 
-## Visual Representation
-
-![Visual Representation 1](Visual%20Representation%201.png)
-![Visual Representation 2](Visual%20Representation%202.png)
-![Visual Representation 3](Visual%20Representation%203.png)
-![Visual Representation 4](Visual%20Representation%204.png)
-![Visual Representation 5](Visual%20Representation%205.png)
-![Visual Representation 6](Visual%20Representation%206.png)
-![Visual Representation 7](Visual%20Representation%207.png)
-![Visual Representation 8](Visual%20Representation%208.png)
-![Visual Representation 9](Visual%20Representation%209.png)
-![Visual Representation 10](Visual%20Representation%2010.png)
-![Visual Representation 11](Visual%20Representation%2011.png)
-![Visual Representation 12](Visual%20Representation%2012.png)
-![Visual Representation 13](Visual%20Representation%2013.png)
-![Visual Representation 14](Visual%20Representation%2014.png)
-
-
-
 
 
 
