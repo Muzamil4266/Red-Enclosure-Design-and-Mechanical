@@ -20,3 +20,6 @@ scrcpy_tools/
 *.dll
 *.zip
 *.7z
+
+code/native_cpp/deps_mingw/
+code/saved_projects/

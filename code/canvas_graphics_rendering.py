@@ -182,7 +182,6 @@ class CanvasGraphicsRenderingMixin:
     self.canvas.create_text(x, y, text=icon, fill="#222222", font=("Arial", 12 if r > 10 else 9, "bold"), tags=tags)
 
   def show_handles(self):
-    self.pcb_refresh()  # keeps PCB maps in step with every move / zoom / crop
     self.canvas.delete("handle")
     item = self.selected_item
     
@@ -276,11 +275,6 @@ class CanvasGraphicsRenderingMixin:
 
   def render_image(self, item_id):
     ref = self.image_refs[item_id]
-    if "pcb" in ref:  # PCB maps draw only the visible part
-      self.pcb_render(item_id)
-      if item_id == self.selected_item:
-        self.show_handles()
-      return
     s = self.item_scales[item_id] * ref.get("base", 1.0)
     img = ref["pil_img"]
     crop = ref.get("crop", [0.0, 0.0, 0.0, 0.0])

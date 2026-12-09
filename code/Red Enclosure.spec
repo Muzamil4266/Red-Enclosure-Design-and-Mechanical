@@ -6,13 +6,8 @@ from PyInstaller.utils.hooks import collect_all
 datas = [
     ('platform-tools', 'platform-tools'),
     ('scrcpy_tools', 'scrcpy_tools'),
-    ('models/base', 'models/base'),          # ONLY bundled model
-    ('gui.py', '.'),
     ('realistic_eye.py', '.'),
     ('components.db', '.'),                  # seed copy; app uses %LOCALAPPDATA% copy
-    ('emotion_model.onnx', '.'),
-    ('haarcascade_eye.xml', '.'),
-    ('haarcascade_frontalface_default.xml', '.'),
     ('audio_to_text_models.json', '.'),
     ('audio_to_text_settings.json', '.'),
     ('settings.json', '.'),
@@ -66,11 +61,34 @@ else:
     print('scrcpy already inside project scrcpy_tools - bundled with it')
 
 binaries = []
-hiddenimports = ['analyze_project', 'apk_virus_checker', 'aria2_downloader', 'audio_intelligence_engine', 'audio_to_text', 'audio_utils', 'audio_workers', 'auto_video_editor', 'canvas_graphics_geometry', 'canvas_graphics_rendering', 'canvas_mouse_events', 'canvas_mouse_utils', 'canvas_tools_controller', 'canvas_tools_zoom_text', 'canvas_ui_setup', 'canvas_ui_setup_controls', 'check_library', 'complete_auto_editor', 'components_data', 'config', 'dependency_installer', 'gui', 'history', 'insert_picture', 'live_emotion_detector', 'main', 'more_tools_menu', 'ocr_gallery', 'ocr_image_extractor', 'ocr_imaging', 'ocr_pdf_maker', 'ocr_scan_editor', 'ocr_support', 'ocr_workers', 'paddle_ocr', 'pcb_mapper', 'pcb_stitch', 'pdf_duplicate_cleaner', 'pdf_locker', 'pdf_split_worker', 'pdf_text_extractor', 'phone_diag_adb', 'phone_diag_analysis', 'phone_diag_parsers', 'phone_diag_sections', 'phone_diag_touch', 'phone_diagnostics', 'pipe_sim_engine', 'pipe_simulation', 'realistic_eye', 'rhythm_continuity_engine', 'room_stitcher_2d', 'room_stitcher_core', 'scene_boundary_engine', 'scrcpy_mirror_stream', 'scrcpy_mirror_ui', 'scrcpy_mirror_win32', 'scrcpy_tools', 'screen_recorder', 'app_paths', 'serialization_core', 'serialization_projects', 'settings', 'settings_logic', 'settings_schema', 'sidebar_actions', 'sidebar_ui', 'table_tool', 'video_render_engine', 'visual_dup_engine', 'visual_duplicate_cleaner', 'visual_duplicate_ui']
 
-for pkg in ['customtkinter', 'paddleocr', 'paddlex', 'faster_whisper', 'ctranslate2',
-            'onnxruntime', 'pygame', 'moderngl', 'cv2', 'PIL', 'scipy', 'numpy',
-            'pypdf', 'fitz']:
+# No ffmpeg and no Whisper model are bundled (Auto Video Editor removed; user downloads Whisper models in the app)
+
+# ---- Native OCR engine only (no PaddleOCR / torch in the build, always) ----
+_root = globals().get('SPECPATH', os.getcwd())
+for _d in ('native_bins', 'ocr_models'):
+    if os.path.isdir(os.path.join(_root, _d)):
+        datas.append((os.path.join(_root, _d), _d))
+if not (os.path.isfile(os.path.join(_root, 'native_bins', 'ocr_engine.dll'))
+        and os.path.isfile(os.path.join(_root, 'native_bins', 'onnxruntime.dll'))
+        and os.path.isfile(os.path.join(_root, 'ocr_models', 'det.onnx'))
+        and os.path.isfile(os.path.join(_root, 'ocr_models', 'rec.onnx'))
+        and os.path.isfile(os.path.join(_root, 'ocr_models', 'keys.txt'))):
+    raise SystemExit('\n*** BUILD STOPPED: need native_bins\\ocr_engine.dll, native_bins\\onnxruntime.dll and ocr_models\\det.onnx, rec.onnx, keys.txt ***\n')
+# Never imported by any Red Enclosure module (checked with heavy_report.py) -> never ship them
+_ALWAYS_EXCLUDE = ['PyQt6', 'PyQt5', 'PySide6', 'open3d', 'panda3d', 'catboost', 'mediapipe', 'sklearn',
+                   'matplotlib', 'pandas', 'plotly', 'dash', 'sympy', 'modelscope', 'skimage',
+                   'IPython', 'jupyter', 'notebook', 'pytest', 'sqlalchemy',
+                   'scipy', 'imagehash']   # imagehash replaced by numpy phash64 in visual_dup_engine.py
+# cv2 must STAY (ocr_imaging / recorder / scene engine use it). scipy is gone: phash64 is numpy only.
+_EXCLUDES = ['paddle', 'paddlex', 'paddleocr', 'torch', 'torchaudio', 'torchvision', 'pyarrow',
+             'polars', '_polars_runtime_32', 'numba', 'llvmlite', 'pypdf']
+_EXCLUDES = _EXCLUDES + _ALWAYS_EXCLUDE
+hiddenimports = ['tqdm', 'self_test', 'analyze_project', 'apk_virus_checker', 'aria2_downloader', 'audio_to_text', 'audio_utils', 'audio_workers', 'canvas_graphics_geometry', 'canvas_graphics_rendering', 'canvas_mouse_events', 'canvas_mouse_utils', 'canvas_tools_controller', 'canvas_tools_zoom_text', 'canvas_ui_setup', 'canvas_ui_setup_controls', 'check_library', 'components_data', 'config', 'dependency_installer', 'history', 'insert_picture', 'main', 'more_tools_menu', 'ocr_gallery', 'ocr_image_extractor', 'ocr_imaging', 'ocr_pdf_maker', 'ocr_scan_editor', 'ocr_support', 'ocr_workers', 'paddle_ocr', 'pdf_duplicate_cleaner', 'pdf_locker', 'pdf_split_worker', 'pdf_text_extractor', 'phone_diag_adb', 'phone_diag_analysis', 'phone_diag_parsers', 'phone_diag_sections', 'phone_diag_touch', 'phone_diagnostics', 'realistic_eye', 'scrcpy_mirror_stream', 'scrcpy_mirror_ui', 'scrcpy_mirror_win32', 'scrcpy_tools', 'screen_recorder', 'app_paths', 'serialization_core', 'serialization_projects', 'settings', 'settings_logic', 'settings_schema', 'sidebar_actions', 'sidebar_ui', 'table_tool', 'visual_dup_engine', 'visual_duplicate_cleaner', 'visual_duplicate_ui']
+
+for pkg in ['customtkinter', 'faster_whisper', 'ctranslate2',
+            'onnxruntime', 'pygame', 'moderngl', 'cv2', 'PIL', 'numpy',
+            'fitz']:
     tmp_ret = collect_all(pkg)
     datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
@@ -84,7 +102,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=_EXCLUDES,
     noarchive=False,
     optimize=0,
 )
@@ -92,6 +110,22 @@ a = Analysis(
 # Safety net: never ship the big Whisper models, whatever pulled them in.
 _BLOCK = ('large-v3-turbo', 'distil-large-v3')
 a.datas = [d for d in a.datas if not any(b in d[0].replace('\\', '/') or b in str(d[1]) for b in _BLOCK)]
+
+# Test / example folders of bundled packages are never needed at run time
+_PKG_JUNK = ('pygame', 'numpy', 'PIL', 'cv2', 'onnxruntime', 'customtkinter', 'fitz', 'pymupdf', 'moderngl')
+def _junk(d):
+    p = d[0].replace('\\', '/')
+    parts = p.split('/')
+    return parts[0] in _PKG_JUNK and ('tests' in parts[1:-1] or 'examples' in parts[1:-1])
+_n1 = len(a.datas)
+a.datas = [d for d in a.datas if not _junk(d)]
+print('Removed', _n1 - len(a.datas), 'test/example files from bundled packages')
+
+# Drop the PyMuPDF layout ONNX models (the app only uses plain fitz)
+_n0 = len(a.datas)
+a.datas = [d for d in a.datas
+           if not ('pymupdf/layout' in d[0].replace('\\', '/').lower() and d[0].lower().endswith('.onnx'))]
+print('Removed', _n0 - len(a.datas), 'PyMuPDF layout onnx file(s)')
 
 pyz = PYZ(a.pure)
 

@@ -16,11 +16,10 @@ import tkinter as tk
 from tkinter import filedialog, ttk, messagebox
 import customtkinter as ctk
 from PIL import Image, ImageTk, ImageOps
-import imagehash
 
 from visual_dup_engine import (
     FAIL_HINT, recycle_file, summarize_failures, short_name, fmt_res,
-    flatten_to_gray, pixel_signature, signatures_match, find_candidate_clusters
+    flatten_to_gray, pixel_signature, signatures_match, find_candidate_clusters, phash64
 )
 
 BTN_FONT = dict(size=13, weight="bold")
@@ -225,7 +224,7 @@ class VisualDuplicateCleanerUI:
                 except Exception:
                     pass
                 img = ImageOps.exif_transpose(img)
-                return path, int(str(imagehash.phash(flatten_to_gray(img))), 16)
+                return path, phash64(flatten_to_gray(img))
         except Exception:
             return path, None
 

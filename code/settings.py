@@ -69,7 +69,7 @@ class SettingsMixin(SettingsLogicMixin):
             text_color="#f1c40f"
         ).pack(anchor="w", padx=12, pady=(10, 5))
 
-        program_text = """Red Enclosure is a standalone, offline desktop application designed to integrate real-world hardware prototyping, mechanical system modeling, media processing, computer vision, and local artificial intelligence automation into a single workspace. Developed out of a practical need for physical accuracy in technical schematics, the software replaces non-functional visual approximations with user-built circuit designs, micro-PCB stitching, smartphone diagnostics, and low-overhead local software utilities.
+        program_text = """Red Enclosure is a standalone, offline desktop application designed to integrate real-world hardware prototyping, mechanical system modeling, media processing, computer vision, and local artificial intelligence automation into a single workspace. Developed out of a practical need for physical accuracy in technical schematics, the software replaces non-functional visual approximations with user-built circuit designs, smartphone diagnostics, and low-overhead local software utilities.
 
 
 
@@ -112,24 +112,14 @@ Exporting: Canvas projects can be cleared, saved into dedicated project folders,
 
 
 
- 3. COMPUTER VISION AND SPATIAL IMAGE STITCHING
-2D Room Layout Stitcher: This module processes multiple overlapping photographs of an indoor room taken with a smartphone camera and automatically stitches them into a unified two-dimensional spatial layout inside the workspace.
-
-
-
-High-Definition PCB Mapper: Standard smartphone cameras cannot capture an entire Printed Circuit Board in high resolution without lens distortion or blur. The PCB Mapper ingests close-up, overlapping photos of different board sections and stitches them into a single high-definition panoramic image of the entire PCB.
-Image Enhancement: A dedicated post-processing filter sharpens traces, component labels, and solder joints on stitched PCB maps to facilitate visual circuit inspection.
-
-
-
- 4. MOBILE DIAGNOSTICS AND COMMAND-LINE AUTOMATION
+ 3. MOBILE DIAGNOSTICS AND COMMAND-LINE AUTOMATION
 Low-Latency Screen Mirroring: The application replaces manual terminal commands with an automated Python GUI wrapper for Scrcpy. Users can mirror Android smartphone screens live over USB or Wi-Fi with high speed and zero display lag.
 ADB Hardware Inspector and Age Verification: By communicating directly through Android Debug Bridge, the program extracts hardware registers, system metadata, and build configurations from connected Android devices. It calculates the estimated physical manufacturing age of the phone to assist in inspecting used hardware.
 Accelerated Command-Line Downloader: To bypass browser download speed limits, the software embeds a Python GUI wrapper around the multi-threaded aria2 command-line downloader, enabling multi-connection file downloads at maximum network bandwidth.
 
 
 
- 5. OFFLINE SPEECH RECOGNITION AND DOCUMENT OCR
+ 4. OFFLINE SPEECH RECOGNITION AND DOCUMENT OCR
 Offline Multilingual Speech-to-Text: Red Enclosure includes a local speech recognition module for English and Hindi audio and video files. It converts spoken audio directly into text transcripts without an internet connection, scaling in speed based on system hardware.
 
 
@@ -143,11 +133,10 @@ PDF OCR Processing: Multi-page PDF files are split into high-resolution images, 
 
 
 
- 6. MEDIA AUTOMATION, SECURITY, AND SYSTEM TOOLS
+ 5. MEDIA AUTOMATION, SECURITY, AND SYSTEM TOOLS
 Silence-Cutting Video Editor: An automated video editor analyzes audio waveforms to detect and remove silent pauses, stitching active vocal segments into a fast-paced finished video.
 Integrated Screen Recorder: A desktop recording utility allows users to capture live video of their screen activities directly within the application.
-Physics Simulation: A pipe simulation module models elastic water flow mechanics for interactive testing of fluid conduit designs.
-Real Eye Animation and Emotion AI: The suite includes an interactive animated human eye module with realistic blinking controls, alongside a webcam-based AI facial emotion detector that identifies expressions in real time.
+Real Eye Animation: The suite includes an interactive animated human eye module with realistic blinking controls.
 AES-256 PDF Password Locker: A security tool encrypts PDF documents with AES-256 bit password protection.
 
 
@@ -194,20 +183,12 @@ Engineered as an open, highly capable technical environment, the workspace liber
         ).pack(anchor="w", padx=12, pady=(10, 10))
 
         features = [
-            ("2D Room Stitcher",
-             "Capture many overlapping photos of a room or a home with your smartphone and stitch them together to view fully your room in Full 2D single image on workspace."),
-            ("PCB Mapper",
-             "Capture multiple overlapping photos of a PCB board on your smartphone then stitch them together to form a highly detailed and sharp PCB image on which every component is visible that normally not with single photo."),
-            ("Enhance PCB Mapped Image",
-             "Enhance the PCB image that you just stitched to improve clarity and visualization of that PCB board."),
             ("Mirror Smartphone in PC",
              "Mirror your smartphone in PC using scrcpy fast and easy no need to type any commands manually all process is automatic and it is very fast with no lags. You can view your body parts like ears etc in real time which normally wouldn't visible to you."),
             ("Any Android Phone Age & Technical Details",
              "In this, you can check the age and find out technical details of any Android phone. A probability is also shown here, which lets you know how many years or how many months old the phone you are checking is. You just have to connect a USB cable from your laptop, and all the technical details will appear."),
             ("Screen Recorder",
              "In Screen Recorder, whatever work you are doing in the main workspace inside this program, you can record that entire screen and watch it later to see everything you did. This is strictly for this program only, not a screen recorder for the whole PC. It will only work within this program and save the recording so that you can play it back later."),
-            ("Pipe Simulation Fun",
-             "In Pipe Simulation Fun, you can see how water behaves inside a pipe. It uses real physics and was built for fun purposes."),
             ("Save Project as PDF",
              "In this function, whatever work you are doing in the workspace, you can export it to PDF along with the full screen. No matter whether your screen extends fully horizontally or vertically, it exports entirely into a PDF."),
             ("Export All Components / Photos Locally",
@@ -218,8 +199,6 @@ Engineered as an open, highly capable technical environment, the workspace liber
              "In this Python PDF Locker, you can lock any PDF file with AES-256 high security."),
             ("Scan & Auto-Install Missing Packages",
              "Whichever packages or dependencies this program is using, you can directly install them through this without needing to open CMD. It will scan the entire program and install all the dependencies being used in this program right from here."),
-            ("Live Emotion Detector",
-             "As soon as you place your face in front of your PC's camera, it will detect your emotion—meaning whether you are sad, neutral, happy, etc. It uses a real-time model completely offline."),
             ("Auto Video Editor",
              "In this video editor, you can remove silence from any video and make it fast-paced—meaning you can remove those dead cuts with the help of VAD (Voice Activity Detection). And it works very well."),
             ("APK Virus Checker",

@@ -1,5 +1,5 @@
 """
-ocr_imaging.py  (part 1 of 5 of the PaddleOCR scanner)
+ocr_imaging.py  (part 1 of 5 of the OCR scanner)
 
 Settings + page-image helpers: orient, crop, sharpen, filters, crop overlay.
 No tkinter / customtkinter in here, so the background worker processes can import it cheaply.
@@ -18,8 +18,6 @@ START_FULL = False       # True = the OCR panel opens full size; the ⛶ button 
 THUMB = 96               # page list / filter thumbnail source size
 FINAL_MAX_SIDE = 3000    # longest side of the scanned image that goes to OCR
 DET_MAX_SIDE = 1600      # text DETECTION works at this size; text READING still uses the full-size page
-USE_MKLDNN = True        # Intel CPU acceleration; falls back automatically if it fails
-USE_MOBILE_MODELS = True # True = faster light models (downloaded ONE time, then reused from disk)
 
 FULL_QUAD = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]  # TL, TR, BR, BL (normalised 0..1)
 

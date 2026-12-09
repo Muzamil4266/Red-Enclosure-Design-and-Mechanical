@@ -1,5 +1,5 @@
 """
-PaddleOCR Integration Mixin for Red Circuit / Visual Circuit Builder Pro.
+OCR Integration Mixin for Red Circuit / Visual Circuit Builder Pro.
 Embedded directly inside the main workspace screen (No separate OS window/taskbar item).
 
 (part 5 of 5 - this file keeps the ORIGINAL name, so existing imports keep working.
@@ -21,7 +21,7 @@ SCREENS
                   Auto filter + Medium sharpness are applied automatically and the text is extracted
   Images to PDF  -> "Pick photos/folder" -> gallery (up to 1000 images) -> Next -> 2 option steps with an example
                   -> PDF saved next to the pictures
-The PaddleOCR model is loaded in the background the moment the OCR panel opens.
+The OCR engine is loaded in the background the moment the OCR panel opens.
 """
 import os
 import queue as pyqueue
@@ -33,7 +33,7 @@ import multiprocessing as mp
 # ---- every name the old single-file module exposed (so `from paddle_ocr import X` still works) ----
 from ocr_imaging import (  # noqa: F401
     MAX_PHOTOS, IMAGE_TYPES, PREVIEW_MAX, START_FULL, THUMB, FINAL_MAX_SIDE, DET_MAX_SIDE,
-    USE_MKLDNN, USE_MOBILE_MODELS, FULL_QUAD, FILTERS, DEFAULT_FILTER, GRAY_FILTERS,
+    FULL_QUAD, FILTERS, DEFAULT_FILTER, GRAY_FILTERS,
     SHARPEN_LEVELS, DEFAULT_SHARPEN,
     load_oriented, order_quad, is_full_quad, crop_to_quad, enhance, _shade_fix, _color_filter,
     apply_filter, process_page, build_scanned, draw_crop_overlay)
@@ -126,7 +126,7 @@ class PaddleOCRMixin:
         # ---------------- header: [← Back] title ........ [⛶] [✖] ----------------
         header = ctk.CTkFrame(panel, fg_color="transparent")
         header.pack(fill="x", padx=15, pady=(12, 6))
-        title_lbl = ctk.CTkLabel(header, text="🤖 AI Offline OCR — PaddleOCR",
+        title_lbl = ctk.CTkLabel(header, text="🤖 AI Offline OCR",
                                  font=ctk.CTkFont(size=14, weight="bold"), text_color="#3498db")
         title_lbl.pack(side="left")
         back_btn = ctk.CTkButton(header, text="← Back", width=90, height=28, corner_radius=14, fg_color="#34495e",
@@ -323,7 +323,7 @@ class PaddleOCRMixin:
             if eng is None:
                 text, color = "OCR engine is not running. It starts when you pick something.", "#f1c40f"
             elif eng.get("error"):
-                text, color = f"Error initializing PaddleOCR: {eng['error']}", "#e74c3c"
+                text, color = f"Error initializing OCR engine: {eng['error']}", "#e74c3c"
             elif eng["ready"]:
                 text, color = "✅ OCR engine ready.", "#2ecc71"
             else:
@@ -351,5 +351,5 @@ class PaddleOCRMixin:
             self.after(150, poll)
 
         show("home", home, None)
-        self._ocr_start_engine()     # start loading PaddleOCR right now, in the background
+        self._ocr_start_engine()     # start loading the OCR engine right now, in the background
         poll()

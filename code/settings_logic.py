@@ -107,7 +107,7 @@ class SettingsLogicMixin:
                 self.set_setting(key, s["default"])
 
     def apply_all_settings(self):
-        """Call after the canvas/toolbar exist (just before init_pipe_sim)."""
+        """Call after the canvas/toolbar exist."""
         self._st_quiet = True
         try:
             for key in self._st_schema:

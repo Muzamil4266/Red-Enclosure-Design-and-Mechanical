@@ -21,10 +21,9 @@ ACCENT = "#e67e22"
 
 # (category title, accent colour, keywords found in the button label - lowercase)
 CATEGORIES = [
-    ("🧩  Design & Mapping", "#e67e22", ("room stitcher", "pcb", "enhance")),
     ("📱  Phone & Downloads", "#3498db", ("smartphone", "android", "download anything")),
-    ("🤖  AI & Vision", "#9b59b6", ("transcription", "paddle", "real eye", "emotions")),
-    ("🎬  Media & Fun", "#e74c3c", ("screen recorder", "video editor", "pipe simulation")),
+    ("🤖  AI & Vision", "#9b59b6", ("transcription", "ocr", "real eye")),
+    ("🎬  Media & Fun", "#e74c3c", ("screen recorder")),
     ("🗂️  Files & Security", "#2ecc71", ("pdf", "export all", "duplicates", "virus", "auto-install")),
 ]
 OTHER = ("🛠️  Other Tools", "#95a5a6", ())

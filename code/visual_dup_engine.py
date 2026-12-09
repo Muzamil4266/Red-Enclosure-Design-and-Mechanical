@@ -123,6 +123,24 @@ def flatten_to_gray(img):
     return img.convert("L")
 
 
+# ---- perceptual hash: same result as imagehash.phash(img) but numpy only (no scipy, no imagehash) ----
+_DCT_N = 32
+_DCT_MAT = 2.0 * np.cos(np.pi * np.outer(np.arange(_DCT_N), 2 * np.arange(_DCT_N) + 1) / (2 * _DCT_N))
+
+
+def phash64(gray_img):
+    """64-bit perceptual hash (int) of a PIL grayscale image. Value identical to int(str(imagehash.phash(img)), 16)."""
+    small = gray_img.convert("L").resize((_DCT_N, _DCT_N), Image.Resampling.LANCZOS)
+    pix = np.asarray(small, dtype=np.float64)
+    dct = _DCT_MAT @ pix @ _DCT_MAT.T          # 2-D DCT-II (rows then columns)
+    low = dct[:8, :8]
+    bits = (low > np.median(low)).flatten()
+    value = 0
+    for b in bits:                              # first element = most significant bit
+        value = (value << 1) | int(b)
+    return value
+
+
 def pixel_signature(path):
     """(aspect ratio, gray, local-max, local-min) arrays at SIG_SIZE used for the verification stage.
     The 3x3 local max/min give a +-1 pixel tolerance so harmless resize / re-save edge shifts are not counted."""

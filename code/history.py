@@ -28,7 +28,6 @@ class HistoryManagerMixin:
           "base": ref.get("base", 1.0),
           "crop": list(ref.get("crop", [0.0, 0.0, 0.0, 0.0])),
           "sx": ref.get("sx", 1.0), "sy": ref.get("sy", 1.0),
-          "pcb": ref.get("pcb"),
           "x": coords[0],
           "y": coords[1],
           "scale": self.item_scales.get(item_id, 1.0),
@@ -116,8 +115,6 @@ class HistoryManagerMixin:
           "crop": list(comp.get("crop", [0.0, 0.0, 0.0, 0.0])),
           "sx": comp.get("sx", 1.0), "sy": comp.get("sy", 1.0)
       }
-      if comp.get("pcb"):
-        self.image_refs[item_id]["pcb"] = comp["pcb"]
       self.item_scales[item_id] = comp["scale"]
       self.item_rotations[item_id] = comp["rotation"]
       self.render_image(item_id)

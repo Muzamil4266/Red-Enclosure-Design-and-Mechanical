@@ -106,8 +106,6 @@ class CanvasToolsControllerMixin:
     item = self.selected_item
     if not item:
       return
-    if item in self.image_refs and "pcb" in self.image_refs[item]:
-      return self.pcb_export(item)  # PCB maps are exported as full-size PNG, not put in the component list
     base_name = simpledialog.askstring("Save Component", "Enter name for new component:", initialvalue="Custom Design")
     if not base_name:
       return

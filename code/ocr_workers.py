@@ -1,14 +1,20 @@
 """
-ocr_workers.py  (part 3 of 5 of the PaddleOCR scanner)
+ocr_workers.py  (part 3 of 5 of the OCR scanner)
 
 The two background processes: the page scanner (crop + sharpen + filter -> PNGs or a PDF) and the
-persistent PaddleOCR engine. No tkinter in here, so a worker process starts without loading the GUI.
+persistent OCR engine. No tkinter in here, so a worker process starts without loading the GUI.
+
+OCR engine: native only
+  ocr_engine.dll (C++ / ONNX Runtime) + det.onnx / rec.onnx / keys.txt   -> small, low RAM
 """
+import ctypes
+import json
 import os
+import sys
 import time
 
-from ocr_imaging import (FINAL_MAX_SIDE, DEFAULT_SHARPEN, GRAY_FILTERS, DET_MAX_SIDE,
-                         USE_MKLDNN, USE_MOBILE_MODELS, build_scanned)
+import app_paths
+from ocr_imaging import FINAL_MAX_SIDE, DEFAULT_SHARPEN, GRAY_FILTERS, DET_MAX_SIDE, build_scanned
 from ocr_support import PdfWriter, _bench_image
 
 
@@ -54,52 +60,135 @@ def scan_worker_process(jobs, tmp_dir, out_queue, pdf_path=None):
         out_queue.put(("scan_error", str(fatal_e)))
 
 
-def _build_ocr():
-    """Creates PaddleOCR tuned for a slow CPU (2 models: Detection + Recognition only, angle classifier disabled)
-    and warms it up. Tries the fastest PP-OCRv5 setup first and quietly falls back to safer ones.
-    Returns (ocr, estimated seconds for one real photo page)."""
-    import numpy as np
-    from paddleocr import PaddleOCR
-    threads = max(2, min(os.cpu_count() or 4, 8))
-    fast = dict(use_doc_orientation_classify=False,      # pages are already cropped / straightened by the scanner
-                use_doc_unwarping=False,                 # extra model disabled
-                use_textline_orientation=False,          # disable line angle classifier
-                use_angle_cls=False,                     # 2 models only (Det + Rec), angle classifier disabled
-                text_det_limit_side_len=DET_MAX_SIDE, text_det_limit_type="max",
-                text_recognition_batch_size=6, cpu_threads=threads)
-    # best English accuracy among the fast models first; older PaddleOCR versions fall through to the next one
-    model_sets = [dict(text_detection_model_name="PP-OCRv5_mobile_det",
-                       text_recognition_model_name="en_PP-OCRv5_mobile_rec"),
-                  dict(text_detection_model_name="PP-OCRv5_mobile_det",
-                       text_recognition_model_name="PP-OCRv5_mobile_rec")]
-    attempts = []
-    if USE_MOBILE_MODELS:
-        for models in model_sets:
-            if USE_MKLDNN:
-                attempts.append(dict(fast, **models, enable_mkldnn=True))
-            attempts.append(dict(fast, **models, enable_mkldnn=False))
-    if USE_MKLDNN:
-        attempts.append(dict(fast, lang="en", enable_mkldnn=True))
-    attempts += [dict(fast, lang="en", enable_mkldnn=False),
-                 dict(lang="en", enable_mkldnn=False)]
-    page = np.array(_bench_image().resize((900, 1200)))
-    last = None
-    for kw in attempts:
+# ----------------------------------------------------------------------------------------------
+# Native engine (ocr_engine.dll through ctypes)
+# ----------------------------------------------------------------------------------------------
+NATIVE_BIN_SUB = "native_bins"     # folder with ocr_engine.dll + onnxruntime.dll
+NATIVE_MODEL_SUB = "ocr_models"    # folder with det.onnx, rec.onnx, keys.txt
+_LIB_NAME = "ocr_engine.dll" if os.name == "nt" else "ocr_engine.so"
+
+
+def _search_dirs(sub, env_name):
+    here = os.path.dirname(os.path.abspath(__file__))
+    dirs = []
+    if os.environ.get(env_name):
+        dirs.append(os.environ[env_name])
+    dirs += [app_paths.resource_path(sub),            # bundled (_internal)
+             app_paths.user_path(sub),                # %LOCALAPPDATA%\Red Enclosure
+             os.path.join(here, sub),
+             os.path.join(here, "..", sub)]           # source run: code\ next to native_bins\
+    return [os.path.normpath(d) for d in dirs]
+
+
+def _find_native():
+    """(bin_dir, det, rec, keys) of the first complete set, or raises RuntimeError saying what is missing."""
+    bin_dir = None
+    for d in _search_dirs(NATIVE_BIN_SUB, "RE_NATIVE_BIN_DIR"):
+        if os.path.isfile(os.path.join(d, _LIB_NAME)):
+            bin_dir = d
+            break
+    if bin_dir is None:
+        raise RuntimeError(f"{_LIB_NAME} not found (looked in {NATIVE_BIN_SUB} folders)")
+    for d in _search_dirs(NATIVE_MODEL_SUB, "RE_OCR_MODELS_DIR"):
+        det, rec, keys = (os.path.join(d, n) for n in ("det.onnx", "rec.onnx", "keys.txt"))
+        if os.path.isfile(det) and os.path.isfile(rec) and os.path.isfile(keys):
+            return bin_dir, det, rec, keys
+    raise RuntimeError(f"OCR models not found: need det.onnx, rec.onnx, keys.txt in a {NATIVE_MODEL_SUB} folder")
+
+
+class _NativeOCR:
+    """predict(path_or_rgb_array) -> [{"rec_texts": [...], "rec_scores": [...], "rec_polys": [...]}]."""
+
+    def __init__(self, bin_dir, det, rec, keys, threads, det_limit):
+        self._dll_dir = None
+        if os.name == "nt":
+            self._dll_dir = os.add_dll_directory(bin_dir)
+            # load OUR onnxruntime.dll first: Windows 11 also ships an old one in System32
+            ctypes.CDLL(os.path.join(bin_dir, "onnxruntime.dll"))
+        lib = ctypes.CDLL(os.path.join(bin_dir, _LIB_NAME))
+        lib.ocr_init.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
+        lib.ocr_init.restype = ctypes.c_int
+        lib.ocr_set_options.argtypes = [ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_int]
+        lib.ocr_set_options.restype = ctypes.c_int
+        lib.ocr_run_image.argtypes = [ctypes.c_char_p]
+        lib.ocr_run_image.restype = ctypes.c_void_p
+        lib.ocr_run_rgb.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
+        lib.ocr_run_rgb.restype = ctypes.c_void_p
+        lib.ocr_free_string.argtypes = [ctypes.c_void_p]
+        lib.ocr_free_string.restype = None
+        lib.ocr_last_error.argtypes = []
+        lib.ocr_last_error.restype = ctypes.c_char_p
+        lib.ocr_shutdown.argtypes = []
+        lib.ocr_shutdown.restype = None
+        self.lib = lib
+        rc = lib.ocr_init(det.encode("utf-8"), rec.encode("utf-8"), keys.encode("utf-8"), threads)
+        if rc != 0:
+            raise RuntimeError(f"ocr_init failed ({rc}): {self._err()}")
+        lib.ocr_set_options(int(det_limit), 0.0, 0.0, 0.0, 6)   # 0.0 = keep the built-in default
+
+    def _err(self):
         try:
-            ocr = PaddleOCR(**kw)
-            t = time.perf_counter()
-            ocr.predict(page)                            # warm-up (first call is always slower)
-            return ocr, (time.perf_counter() - t) * 2.5  # a real photo page is ~2.5x heavier than the warm-up page
-        except Exception as e:
-            last = e
-    raise last
+            return (self.lib.ocr_last_error() or b"").decode("utf-8", "replace")
+        except Exception:
+            return "unknown error"
+
+    def _take(self, ptr):
+        if not ptr:
+            raise RuntimeError(self._err())
+        try:
+            raw = ctypes.string_at(ptr).decode("utf-8")
+        finally:
+            self.lib.ocr_free_string(ptr)
+        items = json.loads(raw)                  # [[[x,y]x4, [text, score]], ...]
+        return [{"rec_texts": [it[1][0] for it in items],
+                 "rec_scores": [it[1][1] for it in items],
+                 "rec_polys": [it[0] for it in items]}]
+
+    def predict(self, src):
+        if isinstance(src, (str, os.PathLike)):
+            return self._take(self.lib.ocr_run_image(os.fspath(src).encode("utf-8")))
+        import numpy as np
+        arr = np.ascontiguousarray(np.asarray(src)[..., :3], dtype=np.uint8)
+        return self._take(self.lib.ocr_run_rgb(arr.tobytes(), int(arr.shape[1]), int(arr.shape[0])))
+
+    def close(self):
+        try:
+            self.lib.ocr_shutdown()
+        except Exception:
+            pass
+
+
+def _build_native():
+    bin_dir, det, rec, keys = _find_native()
+    threads = max(1, min(os.cpu_count() or 2, 4))
+    ocr = _NativeOCR(bin_dir, det, rec, keys, threads, DET_MAX_SIDE)
+    page = _bench_image().resize((900, 1200))
+    t = time.perf_counter()
+    ocr.predict(page)                              # warm-up (first call is always slower)
+    return ocr, (time.perf_counter() - t) * 2.5    # a real photo page is ~2.5x heavier than the warm-up page
+
+
+def _log(msg):
+    try:
+        print("[OCR] " + msg, file=sys.stderr)
+    except Exception:
+        pass
+
+
+def _build_ocr():
+    """Returns (ocr, estimated seconds for one real photo page). Native engine only."""
+    try:
+        res = _build_native()
+    except Exception as e:
+        raise RuntimeError(f"Native OCR engine failed: {e}")
+    _log("native engine (ocr_engine.dll)")
+    return res
 
 
 def ocr_engine_process(task_q, out_q, cancel_val):
-    """STEP B (own process): PaddleOCR is loaded ONCE here, in the background, as soon as the OCR
+    """STEP B (own process): the OCR engine is loaded ONCE here, in the background, as soon as the OCR
     panel opens - so by the time the pages are scanned the model is already ready."""
     try:
-        os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")  # skip slow online source check
         ocr, bench = _build_ocr()
     except Exception as e:
         out_q.put(("engine_error", str(e)))

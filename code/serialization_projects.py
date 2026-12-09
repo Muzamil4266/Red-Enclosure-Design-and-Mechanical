@@ -11,7 +11,7 @@ from tkinter import simpledialog, messagebox
 
 PROJECTS_DIR = app_paths.user_path("saved_projects")
 APP_TITLE = "Red Enclosure"
-MAX_PROJECTS_BYTES = 4 * 1024 ** 3  # (PCB maps are big lossless PNGs)  # oldest projects are auto-deleted beyond this
+MAX_PROJECTS_BYTES = 4 * 1024 ** 3  # oldest projects are auto-deleted beyond this
 
 PROJ_WIN_W, PROJ_WIN_H = 1000, 800  # Saved Projects window (double of the old 500x400)
 
@@ -123,7 +123,6 @@ class SerializationProjectsMixin:
       os.makedirs(d, exist_ok=True)
       with open(p, "w", encoding="utf-8") as f:
         json.dump(st, f, indent=2)
-      self.pcb_write_files(d)
 
       old = getattr(self, "current_project", None)
       if getattr(self, "_auto_project", False) and old and old != safe:
@@ -189,7 +188,6 @@ class SerializationProjectsMixin:
     with open(p + ".tmp", "w", encoding="utf-8") as f:
       json.dump(st, f)
     os.replace(p + ".tmp", p)
-    self.pcb_write_files(d)
     self._enforce_projects_limit(safe)
     self._dirty = False
     if getattr(self, "_proj_win", None) and self._proj_win.winfo_exists():
@@ -359,7 +357,7 @@ class SerializationProjectsMixin:
     for safe in names:
       d, _ = self._project_paths(safe)
       try:
-        send2trash(os.path.abspath(d))  # Recycle Bin, not permanent; the folder also holds PCB map images and backups
+        send2trash(os.path.abspath(d))  # Recycle Bin, not permanent
       except Exception as e:
         failed.append(f"{safe}: {e}")
         continue
@@ -391,7 +389,7 @@ class SerializationProjectsMixin:
         self.flush_autosave()  # save what is on the workspace before replacing it
       with open(p, "r", encoding="utf-8") as f:
         st = json.load(f)
-      self._state_dir = d  # PCB map images are read from the project folder
+      self._state_dir = d
       try:
         self.set_state(st)
       finally:

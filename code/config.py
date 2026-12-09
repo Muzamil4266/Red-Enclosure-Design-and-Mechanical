@@ -10,7 +10,7 @@ SUBPROCESS_FLAGS = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 @dataclass
 class MasterConfig:
-    # CPU/RAM safe defaults for an 8GB laptop.
+    # CPU/RAM safe defaults for an 8GB / 4-thread laptop. SPEED FIRST.
     low_memory_mode: bool = True
     analysis_width: int = 426
     scene_sample_step: int = 12
@@ -35,13 +35,15 @@ class MasterConfig:
     })
     target_color_preset: str = "cinematic"
     video_encoder: str = "libx264"
-    video_preset: str = "veryfast"
-    crf: int = 18
+    video_preset: str = "ultrafast"     # was veryfast
+    crf: int = 23                       # was 18 (much faster, still good quality)
     audio_codec: str = "aac"
     audio_bitrate: str = "192k"
+    normalize_audio: bool = False       # loudnorm is slow; turn on only if needed
+    use_hw_encoder: bool = True         # try Intel QuickSync (h264_qsv) first, auto fallback to libx264
     fps: float = None  # None = auto-match source's own frame rate
     threads: int = 2
-    parallel_render_workers: int = 3
+    parallel_render_workers: int = 2    # was 3 (i3 has 4 threads; 2 x 2 fits)
     keep_temp: bool = False
 
 

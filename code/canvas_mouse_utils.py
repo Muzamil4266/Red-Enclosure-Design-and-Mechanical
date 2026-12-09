@@ -26,10 +26,10 @@ class CanvasMouseUtilsMixin:
         t = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / n)) if n else 0.0
         if math.hypot(x - (x1 + t * dx), y - (y1 + t * dy)) <= lim:
           return i
-    for i in map(self.pcb_owner, self.canvas.find_withtag("current")):
+    for i in self.canvas.find_withtag("current"):
       if i in self.image_refs:
         return i
-    for i in map(self.pcb_owner, reversed(self.canvas.find_overlapping(x - tol, y - tol, x + tol, y + tol))):
+    for i in reversed(self.canvas.find_overlapping(x - tol, y - tol, x + tol, y + tol)):
       if i in self.image_refs:
         return i
     for i in reversed(self.stroke_items()):  # click inside a box/circle/star
@@ -179,7 +179,7 @@ class CanvasMouseUtilsMixin:
       tags = self.canvas.gettags(item)
       if "bg_grid" in tags or "handle" in tags or "hover_name" in tags or "aa" in tags:
         continue
-      if (item in self.image_refs and "pcb" not in self.image_refs[item]) or "text_note" in tags:  # eraser never wipes a PCB map
+      if item in self.image_refs or "text_note" in tags:
         self.remove_item(item)
 
   def delete_selected(self):

@@ -5,7 +5,13 @@ Main Entry Point
 import os
 import sys
 
-# Frozen EXE: tools started as  [sys.executable, "<script>.py", ...]  (video editor, realistic eye)
+# Frozen EXE only: safe stdout/stderr (None in a windowed exe -> tqdm/print crash).
+if getattr(sys, "frozen", False):
+    for _n in ("stdout", "stderr"):
+        if getattr(sys, _n) is None:
+            setattr(sys, _n, open(os.devnull, "w"))
+
+# Frozen EXE: tools started as  [sys.executable, "<script>.py", ...]  (realistic eye)
 # must run that script, not open a second copy of the main app.
 if (getattr(sys, "frozen", False) and len(sys.argv) > 1
         and sys.argv[1].lower().endswith(".py") and os.path.isfile(sys.argv[1])):
@@ -33,17 +39,12 @@ from canvas_mouse_events import CanvasMouseEventsMixin
 from canvas_mouse_utils import CanvasMouseUtilsMixin
 from canvas_tools_controller import CanvasToolsControllerMixin
 from canvas_tools_zoom_text import CanvasToolsZoomTextMixin
-from pcb_mapper import PCBMapperMixin
 from scrcpy_mirror_ui import ScrcpyMirrorUIMixin
 from scrcpy_mirror_stream import ScrcpyMirrorStreamMixin
 from screen_recorder import ScreenRecorderMixin
-from room_stitcher_2d import RoomStitcher2DMixin
-from pipe_simulation import PipeSimulationMixin
 from paddle_ocr import PaddleOCRMixin
 from pdf_locker import PDFLockerMixin
 from dependency_installer import DependencyInstallerMixin
-from live_emotion_detector import LiveEmotionDetectorMixin
-from auto_video_editor import AutoVideoEditorMixin
 from apk_virus_checker import APKVirusCheckerMixin
 from visual_duplicate_cleaner import VisualDuplicateCleanerMixin
 from pdf_duplicate_cleaner import PdfDuplicateCleanerMixin
@@ -93,17 +94,12 @@ class DesignAndMechanicalDevelopment(
     CanvasMouseUtilsMixin,
     CanvasToolsControllerMixin,
     CanvasToolsZoomTextMixin,
-    PCBMapperMixin,
     ScrcpyMirrorUIMixin,
     ScrcpyMirrorStreamMixin,
     ScreenRecorderMixin,
-    RoomStitcher2DMixin,
-    PipeSimulationMixin,
     PaddleOCRMixin,
     PDFLockerMixin,
     DependencyInstallerMixin,
-    LiveEmotionDetectorMixin,
-    AutoVideoEditorMixin,
     APKVirusCheckerMixin,
     VisualDuplicateCleanerMixin,
     PdfDuplicateCleanerMixin,
@@ -161,14 +157,10 @@ class DesignAndMechanicalDevelopment(
         self.init_canvas_and_toolbar()
         self.init_paddle_ocr()  # starts background engine
         self.set_absolute_dark_mode()  # Enforce dark mode default
-        self.init_pcb()
         self.init_mirror()
         self.init_recorder()
-        self.init_room_stitcher()
         self.init_pdf_locker()
         self.init_dependency_installer()
-        self.init_emotion_detector()
-        self.init_video_editor()
         self.init_apk_virus_checker()
         self.init_duplicate_cleaner()
         self.init_pdf_duplicate_cleaner()
@@ -181,7 +173,6 @@ class DesignAndMechanicalDevelopment(
         self.load_components_to_sidebar()
         self.toggle_sidebar()
         self.apply_all_settings()
-        self.init_pipe_sim()
         self.purge_empty_projects()  # removes empty projects left by older versions
         self.bind("<Unmap>", self._on_window_unmap, add="+")  # minimize = user stopped working -> save
 
@@ -241,5 +232,8 @@ class DesignAndMechanicalDevelopment(
 if __name__ == "__main__":
     mp.freeze_support()              # MUST be first
     _set_app_user_model_id()
+    if "--self-test" in sys.argv[1:]:
+        import self_test                 # checks every module, file, engine and the window; writes self_test_report.txt
+        sys.exit(self_test.run(DesignAndMechanicalDevelopment))
     app = DesignAndMechanicalDevelopment()
     app.mainloop()

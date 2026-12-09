@@ -9,17 +9,24 @@ if not exist "%ISCC%" (
     exit /b 1
 )
 
-echo [1/4] Clean build and dist...
+echo [1/5] Clean build and dist...
 if exist build rmdir /s /q build
 if exist dist rmdir /s /q dist
 
-echo [2/4] Make icon from PNG...
-python make_icon.py || goto :fail
+echo [2/5] Make icon from PNG...
+if exist "app_icon.ico" (
+    echo app_icon.ico already exists - skipping make_icon.py
+) else (
+    python make_icon.py || goto :fail
+)
 
-echo [3/4] PyInstaller...
+echo [3/5] PyInstaller...
 python -m PyInstaller "Red Enclosure.spec" --noconfirm --clean || goto :fail
 
-echo [4/4] Inno Setup...
+echo [4/5] Check bundle: needed files in, unneeded stuff out...
+python check_bundle.py || goto :fail
+
+echo [5/5] Inno Setup...
 "%ISCC%" "Red_Enclosure_Setup.iss" || goto :fail
 
 echo.

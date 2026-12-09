@@ -124,14 +124,11 @@ class CanvasToolsZoomTextMixin:
       c.itemconfig(i, state="normal")       # plain lines are shown (and scaled) while zooming
 
   def _zoom_fix_anchors(self):
-    """Things that sit on the screen (grid image, PCB view tiles) must not be moved by the canvas scaling."""
+    """Things that sit on the screen (grid image) must not be moved by the canvas scaling."""
     c = self.canvas
     item, pos = getattr(self, "_grid_item", None), getattr(self, "_grid_pos", None)
     if item is not None and pos and c.type(item):
       c.coords(item, *pos)
-    x0, y0 = c.canvasx(0), c.canvasy(0)
-    for tid in getattr(self, "pcb_tiles", {}).values():
-      c.coords(tid, x0, y0)
 
   def apply_zoom(self, target):
     """Zooms the whole project around its own centre so nothing drifts.
@@ -202,8 +199,6 @@ class CanvasToolsZoomTextMixin:
     sel, self.selected_item = self.selected_item, None  # no handle redraw while zooming
     try:
       for item in list(self.image_refs):
-        if "pcb" in self.image_refs[item]:
-          continue  # PCB maps are drawn by their own viewport poll
         if self._image_on_screen(item):
           self.render_image(item)
       if hasattr(self, "rescale_inserted_pictures"):

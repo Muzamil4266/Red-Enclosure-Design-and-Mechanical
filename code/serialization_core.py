@@ -18,8 +18,7 @@ class SerializationCoreMixin:
             "id": i, "path": ref["path"], "x": c[0], "y": c[1],
             "scale": self.item_scales.get(i, 1.0), "rotation": self.item_rotations.get(i, 0),
             "crop": ref.get("crop", [0.0, 0.0, 0.0, 0.0]),
-            "sx": ref.get("sx", 1.0), "sy": ref.get("sy", 1.0),
-            "pcb": {"file": ref["pcb"]["file"], "enh": ref["pcb"]["enh"]} if "pcb" in ref else None
+            "sx": ref.get("sx", 1.0), "sy": ref.get("sy", 1.0)
         })
 
     # 2. Capture Shapes & Wires
@@ -88,8 +87,8 @@ class SerializationCoreMixin:
 
     for c in s.get("components", []):
       if c.get("pcb"):
-        self.pcb_load(c)
-      elif c["path"] in EMBEDDED_COMPONENTS:
+        continue  # PCB maps were removed from the app: old projects still open, that map is skipped
+      if c["path"] in EMBEDDED_COMPONENTS:
         self.spawn_embedded_component(c["path"], EMBEDDED_COMPONENTS[c["path"]], c["x"], c["y"], c["scale"], c["rotation"], c.get("crop"), (c.get("sx", 1.0), c.get("sy", 1.0)))
     for w in s.get("wires", []):
       i = self.canvas.create_line(*w["coords"], fill=w["color"], width=w.get("width", 2.0), capstyle="round", joinstyle="round", smooth=True, splinesteps=64, tags="wire")

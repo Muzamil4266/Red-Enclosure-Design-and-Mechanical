@@ -3,8 +3,8 @@ UI Layout & Canvas Setup Mixin for Red Enclosure.
 Configures the workspace canvas and a 2-row horizontally scrollable top toolbar
 with full two-finger touchpad and mouse wheel gesture scrolling.
 Includes Insert Table tool on toolbar row 1 (next to Spring) and Insert Picture tool on toolbar row 2.
-Includes a dedicated 'More Tools' popup menu for extended hardware, 2D room stitcher, export tools,
-AI OCR, PDF locker, Dependency Auto-Installer, Live Emotions Detector, Auto Video Editor, APK Virus Checker,
+Includes a dedicated 'More Tools' popup menu for extended hardware, export tools,
+AI OCR, PDF locker, Dependency Auto-Installer, APK Virus Checker,
 Duplicates Images/PDFs finder and Cleaner, Any Android phone age check and technical details,
 English and Hindi offline AI Transcription, aria2 Fast Downloader, and Real Eye.
 Includes a '⚙️ Settings' button on toolbar row 2 positioned upfront for instant access.
@@ -49,23 +49,17 @@ class CanvasUISetupMixin:
 
     def _more_tools_items(self):
         return [
-            ("🖼️ 2D Room Stitcher", getattr(self, "open_room_stitcher_dialog", lambda: None)),
-            ("🧩 PCB Mapper", getattr(self, "open_pcb_mapper", lambda: None)),
-            ("✨ Enhance Pcb mapped image", getattr(self, "open_pcb_enhance", lambda: None)),
             ("📱 Mirror smartphone in pc", getattr(self, "open_mirroring", lambda: None)),
             ("📱 Any Android phone age check and technical details", getattr(self, "open_phone_diagnostics", lambda: None)),
             ("🎙️ English and Hindi offline Ai Transcription fast and accurate tested and Working", getattr(self, "open_audio_transcriber", lambda: None)),
             ("⚡ Download anything very fast using cmd method without manually typing anything in cmd", getattr(self, "open_aria2_downloader", lambda: None)),
             ("👁️ REAL EYE", getattr(self, "open_real_eye", lambda: None)),
             ("🎥 Screen Recorder", getattr(self, "toggle_screen_recording", lambda: None)),
-            ("🚿 Pipe Simulation Fun", getattr(self, "toggle_pipe_simulation", lambda: None)),
             ("📄 Save Project as PDF", getattr(self, "export_to_pdf", lambda: None)),
             ("⬇ Export all components photos locally", getattr(self, "export_component_photos", lambda: None)),
-            ("🤖 Ai offline paddle OCR and Images to PDF with scanning", getattr(self, "open_paddle_ocr", lambda: None)),
+            ("🤖 Ai offline OCR and Images to PDF with scanning", getattr(self, "open_paddle_ocr", lambda: None)),
             ("🔒 Python pdf locker", getattr(self, "open_pdf_locker", lambda: None)),
             ("📦 Scan & Auto-Install Missing Packages", getattr(self, "open_dependency_installer", lambda: None)),
-            ("😊 Live Emotions Detector", getattr(self, "open_emotion_detector", lambda: None)),
-            ("🎬 Auto Video Editor", getattr(self, "launch_auto_video_editor", lambda: None)),
             ("🛡️ APK Virus Checker", getattr(self, "open_apk_virus_checker", lambda: None)),
             ("🔍 Duplicates Images, PDFs finder and Cleaner", self.open_duplicates_chooser),
         ]
