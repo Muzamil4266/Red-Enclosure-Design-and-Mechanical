@@ -1,4 +1,6 @@
 # Red Enclosure — Offline Hardware, CAD, Vision & Local AI Desktop Suite
+
+
 ### Main Workspace
 ![Main Workspace](Main%20workspace.png)
 
@@ -7,6 +9,11 @@
 
 ### View 2
 ![View 2](view2.png)
+
+### More Tools
+![More Tools](More%20Tools.png)
+
+
 An offline-first Python desktop suite built for **2D/3D hardware enclosure & layout design**,  **pipe simulation**, **Android ADB & `scrcpy` diagnostics**, **local speech-to-text (`faster-whisper`)**, **offline OCR & PDF tools (`PaddleOCR`, `PyMuPDF`)**, .
 
 Designed to run locally without cloud lock-in, heavy bloated IDEs, or subscription paywalls—giving makers, engineers, and developers a single modular workbench on Windows.
