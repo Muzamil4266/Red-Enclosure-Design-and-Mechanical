@@ -1,11 +1,12 @@
 # Red Enclosure — Offline Hardware, CAD, Vision & Local AI Desktop Suite
 
+### View 1
+![View 1](View1.png)
+
 
 ### Main Workspace
 ![Main Workspace](Main%20workspace.png)
 
-### View 1
-![View 1](View1.png)
 
 ### View 2
 ![View 2](view2.png)
