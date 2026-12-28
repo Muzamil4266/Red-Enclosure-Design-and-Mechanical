@@ -23,8 +23,8 @@ ACCENT = "#e67e22"
 CATEGORIES = [
     ("📱  Phone & Downloads", "#3498db", ("smartphone", "android", "download anything")),
     ("🤖  AI & Vision", "#9b59b6", ("transcription", "ocr", "real eye")),
-    ("🎬  Media & Fun", "#e74c3c", ("screen recorder")),
-    ("🗂️  Files & Security", "#2ecc71", ("pdf", "export all", "duplicates", "virus", "auto-install")),
+    ("🎬  Media & Fun", "#e74c3c", ("screen recorder",)),
+    ("🗂️  Files & Security", "#2ecc71", ("pdf", "export all", "duplicates", "virus", "auto-install", "flatten")),
 ]
 OTHER = ("🛠️  Other Tools", "#95a5a6", ())
 
@@ -151,8 +151,18 @@ class MoreToolsMenuMixin:
     MORE_TOP = 56
     TASKBAR_MARGIN = 64   # keeps the panel above the Windows taskbar
 
+    def open_flatten_files(self):
+        """Starts the C++ flatten tool in its own window."""
+        import subprocess
+        import app_paths
+        try:
+            subprocess.Popen([app_paths.resource_path("flatten.exe")])
+        except OSError:
+            self.toast("flatten.exe not found. Build flatten.cpp first.")
+
     def _build_more_tools_panel(self):
-        items = self._more_tools_items()
+        items = list(self._more_tools_items())
+        items.append(("📊 Flatten Local storage files by size", self.open_flatten_files))
 
         panel = ctk.CTkFrame(self, fg_color=PANEL_BG, border_width=2,
                              border_color=ACCENT, corner_radius=16)

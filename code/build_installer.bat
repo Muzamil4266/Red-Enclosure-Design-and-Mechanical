@@ -20,6 +20,9 @@ if exist "app_icon.ico" (
     python make_icon.py || goto :fail
 )
 
+echo Building flatten.exe...
+g++ -std=c++17 -O2 -municode -mwindows -static flatten.cpp -o flatten.exe -lcomctl32 -lole32 -lshell32 -lshlwapi -luuid || goto :fail
+
 echo [3/5] PyInstaller...
 python -m PyInstaller "Red Enclosure.spec" --noconfirm --clean || goto :fail
 

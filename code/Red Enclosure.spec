@@ -62,6 +62,12 @@ else:
 
 binaries = []
 
+# ---- Flatten Local storage files by size (C++ tool, build flatten.cpp first) ----
+_flat = os.path.join(globals().get('SPECPATH', os.getcwd()), 'flatten.exe')
+if not os.path.isfile(_flat):
+    raise SystemExit('\n*** BUILD STOPPED: flatten.exe not found. Build flatten.cpp first. ***\n')
+binaries.append((_flat, '.'))
+
 # No ffmpeg and no Whisper model are bundled (Auto Video Editor removed; user downloads Whisper models in the app)
 
 # ---- Native OCR engine only (no PaddleOCR / torch in the build, always) ----
