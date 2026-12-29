@@ -57,7 +57,7 @@ def _migrate_old_data(ud):
                 shutil.copy2(s, d)
             except Exception:
                 pass
-    for sub in ("saved_projects", "models", "converted", "recordings"):
+    for sub in ("saved_projects", "models", "converted"):
         s, d = os.path.join(old, sub), os.path.join(ud, sub)
         if os.path.isdir(s) and not os.path.exists(d):
             try:

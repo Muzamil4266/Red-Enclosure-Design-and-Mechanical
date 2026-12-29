@@ -11,8 +11,6 @@
 ### View 2
 ![View 2](view2.png)
 
-### More Tools
-![More Tools](More%20Tools.png)
 
 # Red Enclosure
 
@@ -46,7 +44,6 @@ Red Enclosure is an offline-first Windows desktop suite combining a 2D hardware/
 * **Embedded `scrcpy` Mirroring (`scrcpy_mirror_ui.py`, `scrcpy_mirror_stream.py`):** Guided 3-step USB/wireless connection wizard and Win32-embedded low-latency device screen streaming.
 
 ### 5. Media, File & System Utilities
-* **Workspace Screen Recorder (`screen_recorder.py`):** Captures full-screen or workspace recordings with pause/resume controls, live status indicator, and an in-app recording manager/player.
 * **Visual & PDF Duplicate Cleaners (`visual_duplicate_ui.py`, `pdf_duplicate_cleaner.py`):** Finds visually identical/near-duplicate images using 64-bit perceptual hashing (`pHash`) plus 16×16 tile pixel signatures, and detects duplicate PDFs via sampled and full-file hashing.
 * **aria2 Fast Downloader (`aria2_downloader.py`):** Multi-connection download queue manager with live throughput graphing.
 * **Offline APK Virus Checker (`apk_virus_checker.py`):** Inspects Android `.apk` packages offline for suspicious permissions, DEX bytecode patterns, and optional `clamscan` signatures.
@@ -79,7 +76,6 @@ Red-Enclosure/
     ├── audio_utils.py                  # PyAV audio decoding & crash-safe TxtWriter
     ├── phone_diagnostics.py            # Android ADB diagnostics & touch test suite
     ├── scrcpy_mirror_*.py              # Embedded scrcpy streaming & connection wizard
-    ├── screen_recorder.py              # Workspace screen recorder & player
     ├── visual_duplicate_*.py           # pHash + pixel-signature image deduplicator
     ├── pdf_duplicate_cleaner.py        # Hash-based PDF deduplicator
     ├── aria2_downloader.py             # Multi-connection download manager

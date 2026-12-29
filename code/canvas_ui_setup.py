@@ -54,7 +54,6 @@ class CanvasUISetupMixin:
             ("🎙️ English and Hindi offline Ai Transcription fast and accurate tested and Working", getattr(self, "open_audio_transcriber", lambda: None)),
             ("⚡ Download anything very fast using cmd method without manually typing anything in cmd", getattr(self, "open_aria2_downloader", lambda: None)),
             ("👁️ REAL EYE", getattr(self, "open_real_eye", lambda: None)),
-            ("🎥 Screen Recorder", getattr(self, "toggle_screen_recording", lambda: None)),
             ("📄 Save Project as PDF", getattr(self, "export_to_pdf", lambda: None)),
             ("⬇ Export all components photos locally", getattr(self, "export_component_photos", lambda: None)),
             ("🤖 Ai offline OCR and Images to PDF with scanning", getattr(self, "open_paddle_ocr", lambda: None)),
@@ -125,7 +124,6 @@ class CanvasUISetupMixin:
             if callable(cmd_fn):
                 cmd_fn()
 
-        rec_settings = getattr(self, "open_recorder_settings", None)
         for label, cmd in items:
             btn = ctk.CTkButton(
                 body, text=label, height=30,
@@ -134,11 +132,6 @@ class CanvasUISetupMixin:
                 command=lambda c=cmd: run_action(c)
             )
             btn.pack(fill="x", expand=True, pady=2, padx=4)
-            if label == "🎥 Screen Recorder":
-                self.recorder_btn = btn
-                if rec_settings:
-                    for _ev in ("<Button-3>", "<Button-2>"):
-                        btn.bind(_ev, lambda e, f=rec_settings: (self.close_more_tools_menu(), f(e)))
 
         self._more_needed_h = 50 + len(items) * 34 + 15
         self._more_panel = panel

@@ -23,7 +23,6 @@ ACCENT = "#e67e22"
 CATEGORIES = [
     ("📱  Phone & Downloads", "#3498db", ("smartphone", "android", "download anything")),
     ("🤖  AI & Vision", "#9b59b6", ("transcription", "ocr", "real eye")),
-    ("🎬  Media & Fun", "#e74c3c", ("screen recorder",)),
     ("🗂️  Files & Security", "#2ecc71", ("pdf", "export all", "duplicates", "virus", "auto-install", "flatten")),
 ]
 OTHER = ("🛠️  Other Tools", "#95a5a6", ())
@@ -41,7 +40,7 @@ class MoreToolCard(ctk.CTkFrame):
     """A clickable card (icon badge + full wrapped title).
 
     Behaves enough like a CTkButton (configure text/fg_color, bind) so other
-    modules that keep a reference to it (e.g. recorder_btn) keep working.
+    modules that keep a reference to it keep working.
     """
 
     def __init__(self, parent, label, accent, command, category):
@@ -190,7 +189,7 @@ class MoreToolsMenuMixin:
         ctk.CTkFrame(panel, height=2, fg_color=ACCENT, corner_radius=1).pack(fill="x", padx=16, pady=(0, 4))
 
         # ---- footer (packed before the body so it always stays visible)
-        ctk.CTkLabel(panel, text="Right-click 🎥 Screen Recorder for its settings   •   Esc to close",
+        ctk.CTkLabel(panel, text="Esc to close",
                      font=ctk.CTkFont(size=10), text_color="#7f8c8d").pack(side="bottom", pady=(0, 8))
 
         body = ctk.CTkScrollableFrame(panel, fg_color="transparent",
@@ -204,7 +203,6 @@ class MoreToolsMenuMixin:
             if callable(cmd_fn):
                 self.after(30, cmd_fn)
 
-        rec_settings = getattr(self, "open_recorder_settings", None)
         self._more_cards = []
         self._more_headers = {}
         used = []
@@ -216,11 +214,6 @@ class MoreToolsMenuMixin:
                 used.append(cat)
                 self._more_headers[cat] = ctk.CTkLabel(
                     body, text=cat, anchor="w", font=ctk.CTkFont(size=14, weight="bold"), text_color=color)
-            if label == "🎥 Screen Recorder":
-                self.recorder_btn = card
-                if rec_settings:
-                    for _ev in ("<Button-3>", "<Button-2>"):
-                        card.bind(_ev, lambda e, f=rec_settings: (self.close_more_tools_menu(), f(e)))
 
         self._more_empty = ctk.CTkLabel(body, text="😕  No tool matches your search",
                                         font=ctk.CTkFont(size=13), text_color="#7f8c8d")

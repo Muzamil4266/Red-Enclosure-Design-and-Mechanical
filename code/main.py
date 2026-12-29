@@ -41,7 +41,6 @@ from canvas_tools_controller import CanvasToolsControllerMixin
 from canvas_tools_zoom_text import CanvasToolsZoomTextMixin
 from scrcpy_mirror_ui import ScrcpyMirrorUIMixin
 from scrcpy_mirror_stream import ScrcpyMirrorStreamMixin
-from screen_recorder import ScreenRecorderMixin
 from paddle_ocr import PaddleOCRMixin
 from pdf_locker import PDFLockerMixin
 from dependency_installer import DependencyInstallerMixin
@@ -96,7 +95,6 @@ class DesignAndMechanicalDevelopment(
     CanvasToolsZoomTextMixin,
     ScrcpyMirrorUIMixin,
     ScrcpyMirrorStreamMixin,
-    ScreenRecorderMixin,
     PaddleOCRMixin,
     PDFLockerMixin,
     DependencyInstallerMixin,
@@ -158,7 +156,6 @@ class DesignAndMechanicalDevelopment(
         self.init_paddle_ocr()  # starts background engine
         self.set_absolute_dark_mode()  # Enforce dark mode default
         self.init_mirror()
-        self.init_recorder()
         self.init_pdf_locker()
         self.init_dependency_installer()
         self.init_apk_virus_checker()
@@ -210,10 +207,6 @@ class DesignAndMechanicalDevelopment(
         """Window close handler."""
         try:
             self.flush_autosave()  # everything the user did is saved on quit (empty workspace is never saved)
-        except Exception:
-            pass
-        try:
-            self.shutdown_recorder()  # finishes a running screen recording so the video file is complete
         except Exception:
             pass
         try:

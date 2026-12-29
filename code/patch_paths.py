@@ -12,7 +12,6 @@ EDITS = [
     ("history.py", r'^PROJECTS_DIR\s*=', 'PROJECTS_DIR = app_paths.user_path("saved_projects")'),
     ("serialization_projects.py", r'^PROJECTS_DIR\s*=', 'PROJECTS_DIR = app_paths.user_path("saved_projects")'),
     ("settings_schema.py", r'^SETTINGS_FILE\s*=', 'SETTINGS_FILE = app_paths.user_path("settings.json")'),
-    ("screen_recorder.py", r'^RECORDINGS_DIR\s*=', 'RECORDINGS_DIR = app_paths.user_path("recordings")'),
     ("audio_utils.py", r'^APP_DIR\s*=', 'APP_DIR = app_paths.user_dir()'),
 ]
 

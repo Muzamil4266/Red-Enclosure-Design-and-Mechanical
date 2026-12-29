@@ -83,7 +83,7 @@ Critique of AI-Generated Schematics: The development of Red Enclosure originated
 Deterministic Verification: Red Enclosure resolves this issue by providing a manual drag-and-drop canvas where engineers, makers, and technicians can place real physical component models and draw precise wiring connections to verify whether a layout will actually function.
 
 
-Offline Privacy and Security: The program operates completely offline without connecting to internet servers. All project files, captured photos, extracted text, and media recordings remain strictly within the local host computer.
+Offline Privacy and Security: The program operates completely offline without connecting to internet servers. All project files, captured photos, and extracted text remain strictly within the local host computer.
 Low Hardware Overhead: Every utility in the suite was optimized line-by-line so that the software runs smoothly on standard, lower-power PCs without requiring expensive hardware or dedicated GPUs.
 
 
@@ -135,7 +135,6 @@ PDF OCR Processing: Multi-page PDF files are split into high-resolution images, 
 
  5. MEDIA AUTOMATION, SECURITY, AND SYSTEM TOOLS
 Silence-Cutting Video Editor: An automated video editor analyzes audio waveforms to detect and remove silent pauses, stitching active vocal segments into a fast-paced finished video.
-Integrated Screen Recorder: A desktop recording utility allows users to capture live video of their screen activities directly within the application.
 Real Eye Animation: The suite includes an interactive animated human eye module with realistic blinking controls.
 AES-256 PDF Password Locker: A security tool encrypts PDF documents with AES-256 bit password protection.
 
@@ -187,8 +186,6 @@ Engineered as an open, highly capable technical environment, the workspace liber
              "Mirror your smartphone in PC using scrcpy fast and easy no need to type any commands manually all process is automatic and it is very fast with no lags. You can view your body parts like ears etc in real time which normally wouldn't visible to you."),
             ("Any Android Phone Age & Technical Details",
              "In this, you can check the age and find out technical details of any Android phone. A probability is also shown here, which lets you know how many years or how many months old the phone you are checking is. You just have to connect a USB cable from your laptop, and all the technical details will appear."),
-            ("Screen Recorder",
-             "In Screen Recorder, whatever work you are doing in the main workspace inside this program, you can record that entire screen and watch it later to see everything you did. This is strictly for this program only, not a screen recorder for the whole PC. It will only work within this program and save the recording so that you can play it back later."),
             ("Save Project as PDF",
              "In this function, whatever work you are doing in the workspace, you can export it to PDF along with the full screen. No matter whether your screen extends fully horizontally or vertically, it exports entirely into a PDF."),
             ("Export All Components / Photos Locally",

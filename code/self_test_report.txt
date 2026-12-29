@@ -2,7 +2,7 @@
 [INFO] program folder: C:\Shoby deathless laptop folder\Red-Enclosure-Design-and-Mechanical\code
 [INFO] user data     : C:\Shoby deathless laptop folder\Red-Enclosure-Design-and-Mechanical\code
 [PASS] user data folder is writable
-[PASS] all 54 app modules import
+[PASS] all 53 app modules import
 [PASS] all 14 third-party packages import
 [PASS] platform-tools, components.db, realistic_eye, icon are bundled
 [PASS] native OCR engine files are bundled (ocr_engine.dll, onnxruntime.dll, det/rec/keys)
@@ -10,8 +10,8 @@
 [PASS] scrcpy found: C:\Shoby deathless laptop folder\Red-Enclosure-Design-and-Mechanical\code\scrcpy_tools\scrcpy-win64-v5.2\scrcpy.exe
 [PASS] adb found: C:\Shoby deathless laptop folder\Red-Enclosure-Design-and-Mechanical\code\scrcpy_tools\scrcpy-win64-v5.2\adb.exe
 [PASS] Whisper engine imports (ctranslate2 4.8.5); models are downloaded by the user in the app
-[INFO] OCR engine: native (ocr_engine.dll), ready in 12.6s
-[PASS] OCR reads a test page: 36 lines in 11.0s
+[INFO] OCR engine: native (ocr_engine.dll), ready in 14.1s
+[PASS] OCR reads a test page: 36 lines in 11.7s
 [PASS] sub-process script launch works (Realistic Eye / video editor style)
-[PASS] main window opens; More Tools lists 13 tools, none of the removed ones
-[INFO] PASS: 0 failure(s), 0 warning(s), 26s
+[PASS] main window opens; More Tools lists 12 tools, none of the removed ones
+[INFO] PASS: 0 failure(s), 0 warning(s), 29s

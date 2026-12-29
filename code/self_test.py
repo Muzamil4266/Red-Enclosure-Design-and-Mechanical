@@ -28,7 +28,7 @@ MODULES = [
     "phone_diag_adb", "phone_diag_analysis", "phone_diag_parsers", "phone_diag_sections", "phone_diag_touch",
     "phone_diagnostics", "realistic_eye",
     "scrcpy_mirror_stream", "scrcpy_mirror_ui", "scrcpy_mirror_win32", "scrcpy_tools",
-    "screen_recorder", "serialization_core", "serialization_projects", "settings", "settings_logic",
+    "serialization_core", "serialization_projects", "settings", "settings_logic",
     "settings_schema", "sidebar_actions", "sidebar_ui", "table_tool", "visual_dup_engine",
     "visual_duplicate_cleaner", "visual_duplicate_ui",
 ]
