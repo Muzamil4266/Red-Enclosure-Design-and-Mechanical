@@ -1,3 +1,4 @@
+import _red_editor as _editor
 """
 PDF Duplicate Detector and Cleaner Mixin for Shoby Red Project.
 Finds byte-identical PDF copies (any file name, any sub-folder) without reading every PDF.
@@ -6,7 +7,7 @@ Funnel (cheap -> expensive, each step only sees files that survived the previous
   1. SIZE CHECK      identical files have identical size, so a PDF with a unique size is never opened.
   2. SAMPLED HASH    (Fast mode, default) hashes 8 chunks of 64 KB spread across the file (+ the size).
                      Reads at most 512 KB per file whatever its size.
-  3. FULL HASH       (Exact mode checkbox) only for files that already matched in step 2. 100% proof.
+  3. FULL HASH       (Exact mode checkbox) only for files that already matched in step 2. Full byte comparison is also required before recycling.
 
 Which copy is kept: the LATEST MODIFIED one (file modified time). Ties: larger file, then shorter path.
 File names play no role.
@@ -16,7 +17,6 @@ Built for a basic 8 GB laptop: max 2 hashing threads (more threads slow a hard d
 workers never touch Tk (they post to a queue).
 """
 import os
-import stat
 import sys
 import queue
 import hashlib
@@ -27,7 +27,7 @@ from datetime import datetime
 import tkinter as tk
 from tkinter import filedialog, ttk, messagebox
 import customtkinter as ctk
-from send2trash import send2trash
+import _red_workers
 
 BTN_FONT = dict(size=13, weight="bold")
 C_SELECT, C_SELECT_H = "#1565c0", "#0d47a1"
@@ -58,100 +58,23 @@ def short_name(name, limit):
 
 
 def sampled_hash(path, size):
-    """Hash of SAMPLES chunks spread evenly over the file (first and last included) plus the size."""
-    h = hashlib.blake2b(digest_size=16)
-    h.update(size.to_bytes(8, "little"))
-    with open(path, "rb", buffering=0) as f:
-        if size <= FULL_READ_LIMIT:
-            h.update(f.read())
-        else:
-            step = (size - CHUNK) / (SAMPLES - 1)
-            for i in range(SAMPLES):
-                f.seek(min(int(i * step), size - CHUNK))
-                h.update(f.read(CHUNK))
-    return h.hexdigest()
+    return _editor.sampled_hash(path, size)
 
 
 def full_hash(path, cancel):
-    """Streams the whole file in 1 MB pieces (constant, tiny RAM use). None if cancelled."""
-    h = hashlib.blake2b(digest_size=20)
-    with open(path, "rb", buffering=0) as f:
-        while True:
-            chunk = f.read(STREAM)
-            if not chunk:
-                break
-            if cancel.is_set():
-                return None
-            h.update(chunk)
-    return h.hexdigest()
+    return _editor.full_hash(path, cancel)
 
 
 def keeper_key(path, size, mtime):
-    """Sort key: the smallest key is the copy to KEEP -> newest modified first, then larger, then shorter path."""
-    return (-mtime, -size, len(path), path)
-
-IS_WIN = sys.platform.startswith("win")
+    return _editor.keeper_key(path, size, mtime)
 
 
-def _shell_recycle(path):
-    """Windows only: asks the Windows shell to move one file to the Recycle Bin (works from any thread)."""
-    import ctypes
-    from ctypes import wintypes
 
-    class SHFILEOPSTRUCTW(ctypes.Structure):
-        _pack_ = 1 if ctypes.sizeof(ctypes.c_void_p) == 4 else 8
-        _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR),
-                    ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
-                    ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
 
-    op = SHFILEOPSTRUCTW()
-    op.wFunc = 3                                    # FO_DELETE
-    op.pFrom = path + "\0\0"                        # the file list ends with a double NUL
-    op.fFlags = 0x0040 | 0x0010 | 0x0400 | 0x0004   # ALLOWUNDO (= Recycle Bin) | NOCONFIRMATION | NOERRORUI | SILENT
-    rc = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
-    if rc != 0:
-        return False, f"Windows shell error 0x{rc:X}"
-    if op.fAnyOperationsAborted:
-        return False, "Windows cancelled the operation"
-    return True, ""
 
 
 def recycle_file(path):
-    """Moves ONE file to the Recycle Bin and checks that it is really gone. Returns (True, "") or (False, reason).
-    Never deletes permanently. Order: send2trash, then (Windows) the shell API, then both again after clearing a
-    read-only flag. The path is normalised first (C:/a/b becomes C:\\a\\b), which the Windows APIs require."""
-    p = os.path.abspath(path)
-    if not os.path.exists(p):
-        return False, "the file is already gone (moved or deleted by another program)"
-    reasons = []
-
-    def attempt():
-        try:
-            send2trash(p)
-        except Exception as e:
-            reasons.append(f"send2trash: {type(e).__name__}: {e}")
-        if not os.path.exists(p):
-            return True
-        if IS_WIN:
-            try:
-                ok, msg = _shell_recycle(p)
-            except Exception as e:
-                ok, msg = False, f"{type(e).__name__}: {e}"
-            if not ok:
-                reasons.append(f"Windows shell: {msg}")
-            if not os.path.exists(p):
-                return True
-        return False
-
-    if attempt():
-        return True, ""
-    try:                                            # a read-only flag can block the Recycle Bin
-        os.chmod(p, stat.S_IWRITE | stat.S_IREAD)
-    except OSError:
-        pass
-    if attempt():
-        return True, ""
-    return False, "; ".join(dict.fromkeys(reasons)) or "the file is still there after the Recycle Bin call"
+    return _editor.recycle_file(path)
 
 
 def summarize_failures(failed, limit=3):
@@ -385,122 +308,10 @@ class PdfDuplicateCleanerUI:
 
     # ------------------------------------------------------------------ background workers (NO Tk calls here)
     def scan_worker(self, exact):
-        try:
-            self.msg_q.put(("progress", 0, 1, "Step 1/3: listing PDFs and checking sizes"))
-            by_size, meta, total, bad = defaultdict(list), {}, 0, 0
-            stack = [self.selected_folder]
-            while stack:
-                if self.cancel.is_set():
-                    return
-                try:
-                    with os.scandir(stack.pop()) as it:
-                        for e in it:
-                            try:
-                                if e.is_dir(follow_symlinks=False):
-                                    stack.append(e.path)
-                                elif e.name.lower().endswith(".pdf") and e.is_file(follow_symlinks=False):
-                                    st = e.stat()
-                                    total += 1
-                                    if st.st_size > 0:
-                                        by_size[st.st_size].append(e.path)
-                                        meta[e.path] = (st.st_size, st.st_mtime)
-                            except OSError:
-                                bad += 1
-                except OSError:
-                    bad += 1
-
-            if total == 0:
-                self.msg_q.put(("empty",))
-                return
-
-            # STEP 1 gate: only files that share their size with another file are ever opened
-            candidates = [(p, size) for size, paths in by_size.items() if len(paths) > 1 for p in paths]
-            n_cand = len(candidates)
-            buckets = defaultdict(list)
-
-            # STEP 2: sampled hash (8 x 64 KB per file)
-            if n_cand:
-                self.msg_q.put(("progress", 0, n_cand, "Step 2/3: sampled hash"))
-
-                def do_sample(item):
-                    path, size = item
-                    if self.cancel.is_set():
-                        return path, size, None
-                    try:
-                        return path, size, sampled_hash(path, size)
-                    except OSError:
-                        return path, size, None
-
-                done = 0
-                with ThreadPoolExecutor(max_workers=HASH_THREADS) as ex:
-                    for path, size, h in ex.map(do_sample, candidates):
-                        if self.cancel.is_set():
-                            return
-                        done += 1
-                        if h is None:
-                            bad += 1
-                        else:
-                            buckets[(size, h)].append(path)
-                        if done % 10 == 0 or done == n_cand:
-                            self.msg_q.put(("progress", done, n_cand, "Step 2/3: sampled hash"))
-
-            # STEP 3 (Exact mode): full hash, only inside buckets that already matched in step 2
-            groups_paths, todo = [], []
-            for (size, _), paths in buckets.items():
-                if len(paths) < 2:
-                    continue
-                if exact and size > FULL_READ_LIMIT:      # small files were already fully read in step 2
-                    todo.append(paths)
-                else:
-                    groups_paths.append(paths)
-
-            n_full = sum(len(paths) for paths in todo)
-            if n_full:
-                self.msg_q.put(("progress", 0, n_full, "Step 3/3: full hash (exact)"))
-
-                def do_full(path):
-                    try:
-                        return path, full_hash(path, self.cancel)
-                    except OSError:
-                        return path, None
-
-                done = 0
-                with ThreadPoolExecutor(max_workers=HASH_THREADS) as ex:
-                    for paths in todo:
-                        split = defaultdict(list)
-                        for path, h in ex.map(do_full, paths):
-                            if self.cancel.is_set():
-                                return
-                            done += 1
-                            if h is None:
-                                bad += 1
-                            else:
-                                split[h].append(path)
-                            self.msg_q.put(("progress", done, n_full, "Step 3/3: full hash (exact)"))
-                        groups_paths.extend(v for v in split.values() if len(v) > 1)
-
-            groups = []
-            for paths in groups_paths:
-                ordered = sorted(paths, key=lambda p: keeper_key(p, meta[p][0], meta[p][1]))
-                groups.append({"original": ordered[0], "duplicates": ordered[1:]})
-            groups.sort(key=lambda g: -meta[g["original"]][0] * len(g["duplicates"]))   # biggest savings first
-            self.msg_q.put(("groups", groups, meta, total, n_cand, bad))
-        except Exception as e:
-            self.msg_q.put(("error", str(e)))
+        return _editor.scan_worker(self, exact)
 
     def delete_worker(self, paths):
-        ok, failed = [], []
-        total = len(paths)
-        for i, p in enumerate(paths, start=1):
-            if self.cancel.is_set():
-                break
-            good, why = recycle_file(p)
-            if good:
-                ok.append(p)
-            else:
-                failed.append((p, why))
-            self.msg_q.put(("progress", i, total, "Moving to Recycle Bin"))
-        self.msg_q.put(("del_done", ok, failed))
+        return _editor.delete_worker(self, paths)
 
     # ------------------------------------------------------------------ UI-side queue polling
     def _ensure_polling(self):
@@ -573,7 +384,7 @@ class PdfDuplicateCleanerUI:
         for n, g in enumerate(self.groups, start=1):
             keep = g["original"]
             self.add_row({"kind": "head"},
-                         f" Set #{n}   •   {len(g['duplicates']) + 1} identical copies   •   {fmt_size(self.meta[keep][0])} each",
+                         f" Set #{n}   •   {len(g['duplicates']) + 1} matching files   •   {fmt_size(self.meta[keep][0])} each",
                          "#3498db", "#1a2a3a")
             self.add_row({"kind": "keep", "path": keep}, self.keep_text(keep), "#7dcea0", "#0e2a14")
             for p in g["duplicates"]:
@@ -606,11 +417,7 @@ class PdfDuplicateCleanerUI:
     def finish_delete(self, ok_paths, failed):
         self.busy = False
         ok_set = set(ok_paths)
-        for g in self.groups:
-            g["duplicates"] = [p for p in g["duplicates"] if p not in ok_set]
-        self.groups = [g for g in self.groups if g["duplicates"]]
-        for p in ok_set:
-            self.checked.pop(p, None)
+        _editor.removed_paths(self, ok_paths)
         remaining = len(self.checked)
         self.progress.configure(value=0)
         for p, why in failed:

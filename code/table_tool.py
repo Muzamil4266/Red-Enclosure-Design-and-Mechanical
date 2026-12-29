@@ -1,3 +1,4 @@
+import _red_editor as _editor
 """
 Insert Table Mixin for Red Enclosure.
 
@@ -59,19 +60,10 @@ class TableToolMixin:
       self.canvas.bind(ev, self.table_context, add="+")
 
   def _table_by_id(self, tid):
-    for t in self._tables:
-      if t["id"] == tid:
-        return t
-    return None
+    return _editor._table_by_id(self, tid)
 
   def _table_origin(self, t):
-    """Top-left corner on the canvas, read from the anchor rectangle (it is scaled by the zoom)."""
-    bg = self.canvas.find_withtag(f"tbl{t['id']}&&tbl_bg")
-    if bg:
-      co = self.canvas.coords(bg[0])
-      if len(co) >= 2:
-        return co[0], co[1]
-    return t["ox"], t["oy"]
+    return _editor._table_origin(self, t)
 
   def _table_text_color(self):
     try:
@@ -83,63 +75,14 @@ class TableToolMixin:
 
   @staticmethod
   def _table_new_cell():
-    return {"text": "", "fill": ""}
+    return _editor._table_new_cell()
 
   def _table_validate(self, t):
-    """Makes loaded data safe: all lists have matching sizes, all fields exist."""
-    t["cw"] = [max(TBL_MIN_W, float(w)) for w in t.get("cw", [])] or [TBL_DEF_W]
-    t["rh"] = [max(TBL_MIN_H, float(h)) for h in t.get("rh", [])] or [TBL_DEF_H]
-    R, C = len(t["rh"]), len(t["cw"])
-    cells = t.get("cells", [])
-    fixed = []
-    for r in range(R):
-      row = cells[r] if r < len(cells) and isinstance(cells[r], list) else []
-      new_row = []
-      for k in range(C):
-        src = row[k] if k < len(row) and isinstance(row[k], dict) else {}
-        new_row.append({"text": str(src.get("text", "")), "fill": src.get("fill", "") or ""})
-      fixed.append(new_row)
-    t["cells"] = fixed
-    t.setdefault("color", "#e74c3c")
-    t.setdefault("tcolor", "#ffffff")
-    t["fs"] = max(6, min(48, int(t.get("fs", TBL_FONT))))
-    t["lw"] = float(t.get("lw", TBL_LINE))
-    t["ox"] = float(t.get("ox", 0.0))
-    t["oy"] = float(t.get("oy", 0.0))
+    return _editor._table_validate(self, t)
 
   # ------------------------------------------------------------------ inserting
   def table_insert(self, rows, cols):
-    rows = max(1, min(MAX_ROWS, int(rows)))
-    cols = max(1, min(MAX_COLS, int(cols)))
-    c = self.canvas
-    z = self.current_zoom_scale
-    view_w, view_h = max(300, c.winfo_width()), max(300, c.winfo_height())
-    cw = max(TBL_MIN_W, min(TBL_DEF_W, (view_w * 0.85 / z) / cols))
-    W, H = cw * cols * z, TBL_DEF_H * rows * z
-    ox = c.canvasx(view_w / 2) - W / 2
-    oy = c.canvasy(view_h / 2) - H / 2
-    if H > view_h * 0.8:
-      oy = c.canvasy(0) + 30
-    self.finish_text_edit()
-    self.table_deselect()
-    if hasattr(self, "set_mode"):
-      self.set_mode("select")
-    self.begin_change()
-    t = {"id": self._table_next, "ox": ox, "oy": oy, "cw": [cw] * cols, "rh": [TBL_DEF_H] * rows,
-         "cells": [[self._table_new_cell() for _ in range(cols)] for _ in range(rows)],
-         "color": getattr(self, "pen_color", "#e74c3c"), "tcolor": self._table_text_color(),
-         "fs": TBL_FONT, "lw": TBL_LINE}
-    self._table_next += 1
-    self._tables.append(t)
-    self.table_draw(t)
-    self.commit_change()
-    self.selected_item = None
-    if hasattr(self, "show_handles"):
-      self.show_handles()
-    self._table_sel = t["id"]
-    self.canvas.focus_set()
-    self._table_begin_edit(t, 0, 0)
-    self.table_draw(t)
+    return _editor.table_insert(self, rows, cols)
 
   def open_table_picker(self):
     win = getattr(self, "_table_picker", None)
@@ -235,83 +178,10 @@ class TableToolMixin:
 
   # ------------------------------------------------------------------ drawing
   def table_draw(self, t):
-    """(Re)draws one table at the current zoom from its model. Rows grow when the text needs more room."""
-    c = self.canvas
-    z = self.current_zoom_scale
-    tag = f"tbl{t['id']}"
-    ox, oy = self._table_origin(t)
-    t["ox"], t["oy"] = ox, oy
-    c.delete(tag)
-
-    fsz = max(4, int(round(t["fs"] * z)))
-    font = ("Arial", fsz)
-    line_h = tkfont.Font(family="Arial", size=fsz).metrics("linespace")
-    pad = max(2.0, TBL_PAD * z)
-    R, C = len(t["rh"]), len(t["cw"])
-    colpx = [w * z for w in t["cw"]]
-    rowpx = [h * z for h in t["rh"]]
-    editing = self._table_edit if (self._table_edit and self._table_edit[0] == t["id"]) else None
-
-    texts = {}
-    for r in range(R):
-      for k in range(C):
-        cell = t["cells"][r][k]
-        is_edit = editing is not None and editing[1] == r and editing[2] == k
-        if cell["text"] or is_edit:
-          tid = c.create_text(0, 0, text=cell["text"], anchor="nw", fill=t["tcolor"], font=font,
-                              width=max(8, int(colpx[k] - 2 * pad)), tags=(tag, "table_item", "tbl_text"))
-          texts[(r, k)] = tid
-          bb = c.bbox(tid)
-          h = (bb[3] - bb[1]) if (bb and cell["text"]) else line_h
-          rowpx[r] = max(rowpx[r], h + 2 * pad)
-
-    xs = [ox]
-    for w in colpx:
-      xs.append(xs[-1] + w)
-    ys = [oy]
-    for h in rowpx:
-      ys.append(ys[-1] + h)
-    t["_xs"], t["_ys"], t["_rowpx"], t["_texts"] = xs, ys, rowpx, texts
-
-    c.create_rectangle(xs[0], ys[0], xs[-1], ys[-1], outline="", fill="", tags=(tag, "table_item", "tbl_bg"))
-    for r in range(R):
-      for k in range(C):
-        fill = t["cells"][r][k]["fill"]
-        if fill:
-          c.create_rectangle(xs[k], ys[r], xs[k + 1], ys[r + 1], fill=fill, outline="",
-                             tags=(tag, "table_item", "tbl_fill"))
-    lw = max(1.0, t["lw"] * z)
-    for i in range(R + 1):
-      c.create_line(xs[0], ys[i], xs[-1], ys[i], fill=t["color"], width=lw, capstyle="projecting",
-                    tags=(tag, "table_item", "tbl_line"))
-    for j in range(C + 1):
-      c.create_line(xs[j], ys[0], xs[j], ys[-1], fill=t["color"], width=lw, capstyle="projecting",
-                    tags=(tag, "table_item", "tbl_line"))
-    for (r, k), tid in texts.items():
-      c.coords(tid, xs[k] + pad, ys[r] + pad)
-    for tid in texts.values():
-      c.tag_raise(tid)
-
-    if editing is not None:
-      tid = texts.get((editing[1], editing[2]))
-      if tid:
-        c.focus(tid)
-        c.icursor(tid, self._table_idx)
-    if self._table_sel == t["id"]:
-      self._table_draw_ui(t)
+    return _editor.table_draw(self, t)
 
   def _table_handles(self, t):
-    xs, ys = t["_xs"], t["_ys"]
-    x0, y0, x1, y1 = xs[0], ys[0], xs[-1], ys[-1]
-    h = HANDLE
-    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-    return {
-        "move": (x0 - h - 4, y0 - h - 4, x0 - 4, y0 - 4),
-        "delete": (x1 + 4, y0 - h - 4, x1 + h + 4, y0 - 4),
-        "resize": (x1 + 4, y1 + 4, x1 + h + 4, y1 + h + 4),
-        "addrow": (mx - h / 2, y1 + 4, mx + h / 2, y1 + 4 + h),
-        "addcol": (x1 + 4, my - h / 2, x1 + 4 + h, my + h / 2),
-    }
+    return _editor._table_handles(self, t)
 
   def _table_draw_ui(self, t):
     c = self.canvas
@@ -333,37 +203,10 @@ class TableToolMixin:
 
   # ------------------------------------------------------------------ hit testing
   def _table_cell_at(self, t, x, y):
-    xs, ys = t["_xs"], t["_ys"]
-    k = 0
-    for j in range(len(xs) - 1):
-      if x >= xs[j]:
-        k = j
-    r = 0
-    for i in range(len(ys) - 1):
-      if y >= ys[i]:
-        r = i
-    return r, k
+    return _editor._table_cell_at(self, t, x, y)
 
   def _table_hit(self, x, y):
-    """Returns (table, kind, arg) for the topmost table part under the point, or None."""
-    for t in reversed(self._tables):
-      if "_xs" not in t:
-        continue
-      xs, ys = t["_xs"], t["_ys"]
-      if t["id"] == self._table_sel:
-        for name, (a, b, c2, d) in self._table_handles(t).items():
-          if a <= x <= c2 and b <= y <= d:
-            return t, name, None
-      if xs[0] - HIT <= x <= xs[-1] + HIT and ys[0] - HIT <= y <= ys[-1] + HIT:
-        for j in range(1, len(xs)):
-          if abs(x - xs[j]) <= HIT:
-            return t, "col", j
-        for i in range(1, len(ys)):
-          if abs(y - ys[i]) <= HIT:
-            return t, "row", i
-        if xs[0] <= x <= xs[-1] and ys[0] <= y <= ys[-1]:
-          return t, "cell", self._table_cell_at(t, x, y)
-    return None
+    return _editor._table_hit(self, x, y)
 
   def table_hover(self, event):
     if not self._tables and not self._table_cursor_set:
@@ -385,303 +228,69 @@ class TableToolMixin:
 
   # ------------------------------------------------------------------ mouse
   def table_press(self, x, y):
-    """Called by the canvas press handler (Select mode). True = the click belonged to a table."""
-    hit = self._table_hit(x, y)
-    if hit is None:
-      return False
-    t, kind, arg = hit
-    z = self.current_zoom_scale
-    self.selected_item = None
-    if hasattr(self, "show_handles"):
-      self.show_handles()
-    self.canvas.focus_set()
-    self._table_op = {"kind": "noop", "id": t["id"]}
-
-    if kind == "cell":
-      self._table_click_cell(t, arg, x, y)
-    elif kind == "col":
-      self._table_select(t, self._table_cell)
-      self.begin_change()
-      self._table_op = {"kind": "col", "id": t["id"], "j": arg, "x0": x, "w0": t["cw"][arg - 1], "moved": False}
-    elif kind == "row":
-      self._table_select(t, self._table_cell)
-      self.begin_change()
-      self._table_op = {"kind": "row", "id": t["id"], "i": arg, "y0": y, "h0": t["_rowpx"][arg - 1] / z,
-                        "moved": False}
-    elif kind == "move":
-      self._table_select(t, self._table_cell)
-      self.begin_change()
-      self._table_op = {"kind": "move", "id": t["id"], "x0": x, "y0": y, "moved": False}
-    elif kind == "resize":
-      self._table_select(t, self._table_cell)
-      self.begin_change()
-      self._table_op = {"kind": "resize", "id": t["id"], "ox": t["_xs"][0], "oy": t["_ys"][0],
-                        "W": max(1.0, sum(t["cw"]) * z), "H": max(1.0, sum(t["rh"]) * z),
-                        "w0": list(t["cw"]), "h0": list(t["rh"]), "moved": False}
-    elif kind == "delete":
-      self.table_delete(t)
-    elif kind == "addrow":
-      self._add_row(t, len(t["rh"]), len(t["rh"]) - 1)
-    elif kind == "addcol":
-      self._add_col(t, len(t["cw"]), len(t["cw"]) - 1)
-    return True
+    return _editor.table_press(self, x, y)
 
   def table_drag(self, x, y):
-    op = self._table_op
-    t = self._table_by_id(op.get("id")) if op else None
-    if op is None or t is None:
-      return
-    z = self.current_zoom_scale
-    kind = op["kind"]
-    if kind == "col":
-      new = max(TBL_MIN_W, op["w0"] + (x - op["x0"]) / z)
-      if abs(new - t["cw"][op["j"] - 1]) > 1e-6:
-        t["cw"][op["j"] - 1] = new
-        op["moved"] = True
-        self.table_draw(t)
-    elif kind == "row":
-      new = max(TBL_MIN_H, op["h0"] + (y - op["y0"]) / z)
-      if abs(new - t["rh"][op["i"] - 1]) > 1e-6:
-        t["rh"][op["i"] - 1] = new
-        op["moved"] = True
-        self.table_draw(t)
-    elif kind == "move":
-      dx, dy = x - op["x0"], y - op["y0"]
-      if dx or dy:
-        self.canvas.move(f"tbl{t['id']}", dx, dy)
-        t["_xs"] = [v + dx for v in t["_xs"]]
-        t["_ys"] = [v + dy for v in t["_ys"]]
-        op["x0"], op["y0"] = x, y
-        op["moved"] = True
-    elif kind == "resize":
-      kx = max(0.1, (x - op["ox"]) / op["W"])
-      ky = max(0.1, (y - op["oy"]) / op["H"])
-      t["cw"] = [max(TBL_MIN_W, w * kx) for w in op["w0"]]
-      t["rh"] = [max(TBL_MIN_H, h * ky) for h in op["h0"]]
-      op["moved"] = True
-      self.table_draw(t)
+    return _editor.table_drag(self, x, y)
 
   def table_release(self, event=None):
-    op, self._table_op = self._table_op, None
-    if op is None:
-      return
-    if op["kind"] in ("col", "row", "move", "resize"):
-      t = self._table_by_id(op.get("id"))
-      if op.get("moved"):
-        if t is not None:
-          self.table_draw(t)
-        self.commit_change()
-      else:
-        self.pre_state = None
+    return _editor.table_release(self, event)
 
   def table_double_click(self, event):
-    """True = the double click was on a table (editing already started with the first click)."""
-    if getattr(self, "mode", "select") != "select":
-      return False
-    x, y = self.canvas.canvasx(event.x), self.canvas.canvasy(event.y)
-    if self._table_hit(x, y) is None:
-      self.table_deselect()
-      return False
-    return True
+    return _editor.table_double_click(self, event)
 
   # ------------------------------------------------------------------ selection / editing
   def table_deselect(self):
-    if self._table_sel is None and self._table_edit is None:
-      return
-    self.table_finish_edit()
-    tid, self._table_sel, self._table_cell = self._table_sel, None, None
-    if tid is not None:
-      self.canvas.delete(f"tbl{tid}&&table_ui")
+    return _editor.table_deselect(self)
 
   def _table_select(self, t, cell):
-    self.table_finish_edit()
-    prev = self._table_sel
-    if prev is not None and prev != t["id"]:
-      self.canvas.delete(f"tbl{prev}&&table_ui")
-    self._table_sel = t["id"]
-    self._table_cell = cell
-    self.table_draw(t)
+    return _editor._table_select(self, t, cell)
 
   def _table_begin_edit(self, t, r, k):
-    self._table_edit = (t["id"], r, k)
-    self._table_cell = (r, k)
-    self._table_idx = len(t["cells"][r][k]["text"])
-    self._table_pre = self.get_history_state()   # one undo step for everything typed in this visit
-    self._table_changed = False
+    return _editor._table_begin_edit(self, t, r, k)
 
   def _table_click_cell(self, t, rc, x, y):
-    r, k = rc
-    self.table_finish_edit()
-    prev = self._table_sel
-    if prev is not None and prev != t["id"]:
-      self.canvas.delete(f"tbl{prev}&&table_ui")
-    self._table_sel = t["id"]
-    self._table_begin_edit(t, r, k)
-    self.table_draw(t)
-    tid = t["_texts"].get((r, k))
-    if tid and t["cells"][r][k]["text"]:
-      try:
-        self._table_idx = int(self.canvas.index(tid, f"@{x},{y}"))
-        self.canvas.icursor(tid, self._table_idx)
-      except Exception:
-        pass
+    return _editor._table_click_cell(self, t, rc, x, y)
 
   def table_finish_edit(self):
-    """Leaves the cell being typed in. Everything typed becomes ONE undo step."""
-    if self._table_edit is None:
-      return
-    tid = self._table_edit[0]
-    self._table_edit = None
-    changed, pre = self._table_changed, self._table_pre
-    self._table_changed, self._table_pre = False, None
-    t = self._table_by_id(tid)
-    if t is not None:
-      self.table_draw(t)   # drops the temporary empty text item
-    if changed and pre is not None:
-      self.pre_state = pre
-      self.commit_change()
+    return _editor.table_finish_edit(self)
 
   def _table_goto(self, t, r, k):
-    self.table_finish_edit()
-    self._table_sel = t["id"]
-    self._table_begin_edit(t, r, k)
-    self.table_draw(t)
+    return _editor._table_goto(self, t, r, k)
 
   def table_key(self, e):
-    edit = self._table_edit
-    t = self._table_by_id(edit[0]) if edit else None
-    if t is None:
-      self._table_edit = None
-      return None
-    r, k = edit[1], edit[2]
-    R, C = len(t["rh"]), len(t["cw"])
-    cell = t["cells"][r][k]
-    s = cell["text"]
-    i = max(0, min(self._table_idx, len(s)))
-    key = e.keysym
-    ctrl = bool(e.state & 0x4)
-    changed = False
-
-    if ctrl and key.lower() == "v":
-      try:
-        clip = self.clipboard_get()
-      except tk.TclError:
-        clip = ""
-      if clip:
-        s, i, changed = s[:i] + clip + s[i:], i + len(clip), True
-    elif ctrl:
-      return None                       # other Ctrl shortcuts keep working
-    elif key == "BackSpace":
-      if i > 0:
-        s, i, changed = s[:i - 1] + s[i:], i - 1, True
-    elif key == "Delete":
-      if i < len(s):
-        s, changed = s[:i] + s[i + 1:], True
-    elif key == "Left":
-      i = max(0, i - 1)
-    elif key == "Right":
-      i = min(len(s), i + 1)
-    elif key == "Home":
-      i = 0
-    elif key == "End":
-      i = len(s)
-    elif key in ("Up", "Down"):
-      nr = r - 1 if key == "Up" else r + 1
-      if 0 <= nr < R:
-        self._table_goto(t, nr, k)
-      return "break"
-    elif key in ("Tab", "ISO_Left_Tab"):
-      back = key == "ISO_Left_Tab" or bool(e.state & 0x1)
-      if back:
-        target = (r, k - 1) if k > 0 else ((r - 1, C - 1) if r > 0 else None)
-      elif k < C - 1:
-        target = (r, k + 1)
-      elif r < R - 1:
-        target = (r + 1, 0)
-      else:
-        self._add_row(t, R, R - 1)       # Tab in the last cell adds a row, like Word
-        target = (R, 0) if len(t["rh"]) > R else None
-      if target:
-        self._table_goto(t, target[0], target[1])
-      return "break"
-    elif key == "Return":
-      s, i, changed = s[:i] + "\n" + s[i:], i + 1, True
-    elif key == "Escape":
-      self.table_finish_edit()
-      return "break"
-    elif e.char and e.char.isprintable():
-      s, i, changed = s[:i] + e.char + s[i:], i + len(e.char), True
-    else:
-      return None
-
-    self._table_idx = i
-    if changed:
-      cell["text"] = s
-      self._table_changed = True
-      self.table_draw(t)
-    else:
-      tid = t["_texts"].get((r, k))
-      if tid:
-        self.canvas.icursor(tid, i)
-    return "break"
+    return _editor.table_key(self, e)
 
   # ------------------------------------------------------------------ editing operations (undoable)
   def _table_do(self, t, fn):
-    self.table_finish_edit()
-    self.begin_change()
-    fn(t)
-    self.table_draw(t)
-    self.commit_change()
+    return _editor._table_do(self, t, fn)
 
   def _row_insert(self, t, at, src):
-    t["rh"].insert(at, t["rh"][src])
-    t["cells"].insert(at, [self._table_new_cell() for _ in t["cw"]])
+    return _editor._row_insert(self, t, at, src)
 
   def _col_insert(self, t, at, src):
-    t["cw"].insert(at, t["cw"][src])
-    for row in t["cells"]:
-      row.insert(at, self._table_new_cell())
+    return _editor._col_insert(self, t, at, src)
 
   def _add_row(self, t, at, src):
-    if len(t["rh"]) >= MAX_ROWS:
-      self.toast(f"A table can have at most {MAX_ROWS} rows")
-      return
-    self._table_do(t, lambda tt: self._row_insert(tt, at, src))
+    return _editor._add_row(self, t, at, src)
 
   def _add_col(self, t, at, src):
-    if len(t["cw"]) >= MAX_COLS:
-      self.toast(f"A table can have at most {MAX_COLS} columns")
-      return
-    self._table_do(t, lambda tt: self._col_insert(tt, at, src))
+    return _editor._add_col(self, t, at, src)
 
   def _row_delete(self, t, r):
-    if len(t["rh"]) > 1:
-      del t["rh"][r]
-      del t["cells"][r]
+    return _editor._row_delete(self, t, r)
 
   def _col_delete(self, t, k):
-    if len(t["cw"]) > 1:
-      del t["cw"][k]
-      for row in t["cells"]:
-        del row[k]
+    return _editor._col_delete(self, t, k)
 
   def _rows_even(self, t):
-    avg = max(TBL_MIN_H, sum(t["rh"]) / len(t["rh"]))
-    t["rh"] = [avg] * len(t["rh"])
+    return _editor._rows_even(self, t)
 
   def _cols_even(self, t):
-    avg = max(TBL_MIN_W, sum(t["cw"]) / len(t["cw"]))
-    t["cw"] = [avg] * len(t["cw"])
+    return _editor._cols_even(self, t)
 
   def table_delete(self, t):
-    self.table_finish_edit()
-    self.begin_change()
-    self.canvas.delete(f"tbl{t['id']}")
-    if t in self._tables:
-      self._tables.remove(t)
-    if self._table_sel == t["id"]:
-      self._table_sel, self._table_cell = None, None
-    self.commit_change()
+    return _editor.table_delete(self, t)
 
   def table_context(self, event):
     """Right-click menu on a table."""
@@ -701,13 +310,13 @@ class TableToolMixin:
     pen = getattr(self, "pen_color", "#e74c3c")
 
     def set_cell_fill(color):
-      t["cells"][r][k]["fill"] = color
+      _editor.style_cell(t, r, k, "fill", color)
 
     def set_attr(name, value):
-      t[name] = value
+      _editor.style_cell(t, r, k, name, value)
 
     def bump_font(d):
-      t["fs"] = max(6, min(48, t["fs"] + d))
+      _editor.style_cell(t, r, k, "fs", d)
 
     m = tk.Menu(self, tearoff=0, bg="#1b1b1b", fg="white", activebackground=BROWN, activeforeground="white",
                 font=("Arial", 10))
@@ -746,67 +355,23 @@ class TableToolMixin:
     self.canvas.delete("table_ui")
 
   def table_zoom_live(self):
-    """Quick pass while zooming: line widths, fonts and text wrap follow the zoom (no re-layout)."""
-    if not self._tables:
-      return
-    c, z = self.canvas, self.current_zoom_scale
-    pad = max(2.0, TBL_PAD * z)
-    for t in self._tables:
-      c.itemconfig(f"tbl{t['id']}&&tbl_line", width=max(1.0, t["lw"] * z))
-      font = ("Arial", max(4, int(round(t["fs"] * z))))
-      for (r, k), tid in t.get("_texts", {}).items():
-        if k < len(t["cw"]):
-          c.itemconfig(tid, font=font, width=max(8, int(t["cw"][k] * z - 2 * pad)))
+    return _editor.table_zoom_live(self)
 
   def table_zoom_end(self):
-    """Zooming stopped: full re-layout at the final zoom."""
-    for t in self._tables:
-      self.table_draw(t)
+    return _editor.table_zoom_end(self)
 
   # ------------------------------------------------------------------ history / project data
   def get_tables_snapshot(self):
-    """Cheap in-memory copy for undo / redo (position is the canvas position at the current zoom)."""
-    out = []
-    for t in getattr(self, "_tables", []):
-      ox, oy = self._table_origin(t)
-      d = {key: copy.deepcopy(val) for key, val in t.items() if not key.startswith("_")}
-      d["ox"], d["oy"] = ox, oy
-      out.append(d)
-    return out
+    return _editor.get_tables_snapshot(self)
 
   def get_tables_state(self):
-    """Same data for saving into a project file, stamped with the zoom it was saved at."""
-    z = self.current_zoom_scale
-    out = self.get_tables_snapshot()
-    for d in out:
-      d["zoom"] = z
-    return out
+    return _editor.get_tables_state(self)
 
   def restore_tables_snapshot(self, snap):
-    """Replaces every table with the given ones (undo, redo, project open, new project)."""
-    self.canvas.delete("table_item", "table_ui")
-    self._tables = []
-    self._table_sel = self._table_cell = self._table_edit = self._table_op = self._table_pre = None
-    self._table_changed = False
-    cur = self.current_zoom_scale
-    top = 0
-    for d in snap or []:
-      try:
-        t = copy.deepcopy(d)
-        z0 = t.pop("zoom", None)
-        self._table_validate(t)
-        if z0 and abs(z0 - cur) > 1e-9:
-          ratio = cur / z0
-          t["ox"] *= ratio
-          t["oy"] *= ratio
-        t["id"] = int(t.get("id", 0)) or (top + 1)
-        top = max(top, t["id"])
-        self._tables.append(t)
-      except Exception as e:
-        print(f"Table restore error: {e}")
-    self._table_next = max(getattr(self, "_table_next", 1), top + 1)
-    for t in self._tables:
-      self.table_draw(t)
+    return _editor.restore_tables_snapshot(self, snap)
 
   def restore_tables_state(self, state):
-    self.restore_tables_snapshot(state)
+    return _editor.restore_tables_state(self, state)
+
+  def _line_height(self, size):
+    return tkfont.Font(family="Arial", size=size).metrics("linespace")

@@ -1,3 +1,4 @@
+import _red_editor as _editor
 """
 Insert Picture Mixin for Red Enclosure.
 
@@ -74,7 +75,7 @@ class InsertPictureMixin:
         self._picture_bound = True
 
     def is_picture(self, item):
-        return item is not None and item in getattr(self, "_picture_items", {})
+        return _editor.is_picture(self, item)
 
     # ------------------------------------------------------------------ toolbar button
     def make_insert_picture_button(self, parent, **button_kwargs):
@@ -85,72 +86,17 @@ class InsertPictureMixin:
 
     # ------------------------------------------------------------------ picker + placement
     def open_insert_picture(self):
-        paths = filedialog.askopenfilenames(title="Select picture(s) to insert", filetypes=PICTURE_FILETYPES)
-        if not paths:
-            return
-        loaded, failed = [], []
-        for path in paths:
-            try:
-                loaded.append((path, self._load_picture(path)))
-            except Exception as e:
-                failed.append(f"{os.path.basename(path)}: {e}")
-        if loaded:
-            self._place_pictures([img for _, img in loaded])
-            if hasattr(self, "toast"):
-                self.toast(f"🖼 Inserted {len(loaded)} picture(s)")
-        if failed:
-            messagebox.showwarning("Insert Picture", "These files could not be opened:\n\n" + "\n".join(failed))
+        return _editor.open_insert_picture(self)
 
     @staticmethod
     def _load_picture(path):
-        with Image.open(path) as src:
-            img = ImageOps.exif_transpose(src)
-            if getattr(src, "is_animated", False):
-                src.seek(0)
-                img = src.copy()
-            img = img.convert("RGBA")
-        longest = max(img.size)
-        if longest > MAX_STORED_SIDE:
-            k = MAX_STORED_SIDE / longest
-            img = img.resize((max(1, int(img.width * k)), max(1, int(img.height * k))), Image.LANCZOS)
-        return img
+        return _editor._load_picture(path)
 
     def _zoom_now(self):
-        return max(0.01, float(getattr(self, "current_zoom_scale", 1.0) or 1.0))
+        return _editor._zoom_now(self)
 
     def _place_pictures(self, images):
-        self.init_insert_picture()
-        canvas = self.canvas
-        zoom = self._zoom_now()
-        view_w = max(200, canvas.winfo_width())
-        view_h = max(200, canvas.winfo_height())
-        left = canvas.canvasx(0) + EDGE_MARGIN
-        top = canvas.canvasy(0) + EDGE_MARGIN
-        right = canvas.canvasx(0) + view_w - EDGE_MARGIN
-        max_w = view_w * START_FRACTION
-        max_h = view_h * START_FRACTION
-
-        if hasattr(self, "begin_change"):
-            self.begin_change()
-
-        x, y, row_h = left, top, 0
-        for img in images:
-            k = min(1.0, max_w / img.width, max_h / img.height)
-            shown_w = max(1, int(img.width * k))
-            shown_h = max(1, int(img.height * k))
-            if x + shown_w > right and x > left:           # next row
-                x = left
-                y += row_h + GAP
-                row_h = 0
-            scale = (shown_w / zoom) / img.width           # screen pixels per source pixel at zoom 1.0
-            self._add_picture_item(img, x + shown_w / 2, y + shown_h / 2, scale)
-            x += shown_w + GAP
-            row_h = max(row_h, shown_h)
-
-        if hasattr(self, "commit_change"):
-            self.commit_change()
-        if hasattr(self, "update_workspace_counter"):
-            self.update_workspace_counter()
+        return _editor._place_pictures(self, images)
 
     def _send_picture_to_back(self, item_id):
         """Pictures sit behind everything the user draws, just above the background grid."""
@@ -166,145 +112,36 @@ class InsertPictureMixin:
             pass
 
     def _add_picture_item(self, pil_image, cx, cy, scale, crop=None, sx=1.0, sy=1.0, rot=0, cache=None):
-        """(cx, cy) = centre of the picture on the canvas. scale = screen pixels per source pixel at zoom 1.0.
-        cache is shared with history snapshots."""
-        self.init_insert_picture()
-        item_id = self.canvas.create_image(cx, cy, anchor="center", tags=(PICTURE_TAG,))
-        self._picture_items[item_id] = {
-            "pil": pil_image, "scale": float(scale), "crop": list(crop) if crop else [0.0, 0.0, 0.0, 0.0],
-            "sx": float(sx), "sy": float(sy), "rot": int(rot) % 360,
-            "photo": None, "key": None, "hq": False, "cache": cache if cache is not None else {},
-        }
-        self._send_picture_to_back(item_id)
-        self._render_picture(item_id)
-        return item_id
+        return _editor._add_picture_item(self, pil_image, cx, cy, scale, crop, sx, sy, rot, cache)
 
     # ------------------------------------------------------------------ geometry (same maths as components)
     def _picture_size(self, rec, zoom=None):
-        """(cropped source w, cropped source h, drawn w, drawn h) at the current zoom, before rotation."""
-        zoom = self._zoom_now() if zoom is None else zoom
-        W0, H0 = rec["pil"].size
-        l, t, r, b = rec["crop"]
-        cw0 = max(1, int((1 - r) * W0) - int(l * W0))
-        ch0 = max(1, int((1 - b) * H0) - int(t * H0))
-        s = rec["scale"] * zoom
-        tw = max(2, int(cw0 * s * rec["sx"]))
-        th = max(2, int(ch0 * s * rec["sy"]))
-        longest = max(tw, th)
-        if longest > MAX_SHOWN_SIDE:
-            k = MAX_SHOWN_SIDE / longest
-            tw, th = max(2, int(tw * k)), max(2, int(th * k))
-        return cw0, ch0, tw, th
+        return _editor._picture_size(self, rec, zoom)
 
     def _picture_key(self, rec):
-        _, _, tw, th = self._picture_size(rec)
-        return (tw, th, tuple(rec["crop"]), rec["rot"])
+        return _editor._picture_key(self, rec)
 
     def picture_rotation(self, item):
-        rec = self._picture_items.get(item)
-        return rec["rot"] if rec else 0
+        return _editor.picture_rotation(self, item)
 
     def picture_corner_point(self, item, sx, sy):
-        rec = self._picture_items[item]
-        s = rec["scale"] * self._zoom_now()
-        w, h = rec["pil"].size
-        l, t, r, b = rec["crop"]
-        lx = sx * w * (1 - l - r) * s * rec["sx"] / 2
-        ly = sy * h * (1 - t - b) * s * rec["sy"] / 2
-        a = math.radians(rec["rot"])
-        cx, cy = self.canvas.coords(item)
-        return cx + lx * math.cos(a) + ly * math.sin(a), cy - lx * math.sin(a) + ly * math.cos(a)
+        return _editor.picture_corner_point(self, item, sx, sy)
 
     def pick_picture(self, x, y, tol=5):
-        """Topmost picture whose (rotated, cropped, stretched) rectangle contains the point."""
-        c = self.canvas
-        zoom = self._zoom_now()
-        for item_id in reversed(c.find_withtag(PICTURE_TAG)):
-            rec = getattr(self, "_picture_items", {}).get(item_id)
-            if rec is None:
-                continue
-            try:
-                cx, cy = c.coords(item_id)[:2]
-            except ValueError:
-                continue
-            w, h = rec["pil"].size
-            l, t, r, b = rec["crop"]
-            s = rec["scale"] * zoom
-            hw = w * (1 - l - r) * s * rec["sx"] / 2 + tol
-            hh = h * (1 - t - b) * s * rec["sy"] / 2 + tol
-            a = math.radians(rec["rot"])
-            dx, dy = x - cx, y - cy
-            lx = dx * math.cos(a) - dy * math.sin(a)
-            ly = dx * math.sin(a) + dy * math.cos(a)
-            if abs(lx) <= hw and abs(ly) <= hh:
-                return item_id
-        return None
+        return _editor.pick_picture(self, x, y, tol)
 
     # ------------------------------------------------------------------ drawing the picture
     def _render_picture(self, item_id, fast=False):
-        rec = self._picture_items.get(item_id)
-        if rec is None:
-            return
-        pil = rec["pil"]
-        W0, H0 = pil.size
-        l, t, r, b = rec["crop"]
-        _, _, tw, th = self._picture_size(rec)
-        src = pil
-        if any(rec["crop"]):
-            src = pil.crop((int(l * W0), int(t * H0), int((1 - r) * W0), int((1 - b) * H0)))
-        img = src.resize((tw, th), Image.Resampling.BILINEAR if fast else Image.Resampling.LANCZOS)
-        if rec["rot"]:
-            img = img.rotate(rec["rot"], expand=True,
-                             resample=Image.Resampling.NEAREST if fast else Image.Resampling.BICUBIC)
-        photo = ImageTk.PhotoImage(img)
-        self.canvas.itemconfig(item_id, image=photo)
-        rec["photo"], rec["key"], rec["hq"] = photo, self._picture_key(rec), not fast
+        return _editor._render_picture(self, item_id, fast)
 
     def _picture_on_screen(self, item_id, rec, zoom):
-        """Cheap test from the coordinates and the size the picture should have (the drawn image may be stale)."""
-        c = self.canvas
-        try:
-            cx, cy = c.coords(item_id)[:2]
-        except (tk.TclError, ValueError):
-            return True
-        _, _, tw, th = self._picture_size(rec, zoom)
-        rad = math.hypot(tw, th) / 2 + 4
-        x0, y0 = c.canvasx(0), c.canvasy(0)
-        return (cx + rad >= x0 and cx - rad <= x0 + c.winfo_width() and
-                cy + rad >= y0 and cy - rad <= y0 + c.winfo_height())
+        return _editor._picture_on_screen(self, item_id, rec, zoom)
 
     def rescale_picture(self, item_id, fast=False):
-        """Re-draws one picture at the current zoom. fast=True uses cheaper filtering (while zooming / editing)."""
-        rec = self._picture_items.get(item_id)
-        if rec is None:
-            return
-        try:
-            exists = self.canvas.type(item_id) == "image"
-        except tk.TclError:
-            exists = False
-        if not exists:
-            del self._picture_items[item_id]
-            return
-        if self._picture_key(rec) == rec["key"] and (rec["hq"] or fast):
-            return
-        self._render_picture(item_id, fast)
+        return _editor.rescale_picture(self, item_id, fast)
 
     def rescale_inserted_pictures(self, fast=False, visible_only=False):
-        """Re-draws the inserted pictures at the current zoom.
-        visible_only=True skips the ones off screen and returns their ids so they can be done later."""
-        skipped = []
-        if not getattr(self, "_picture_items", None):
-            return skipped
-        zoom = self._zoom_now()
-        for item_id in list(self._picture_items):
-            rec = self._picture_items.get(item_id)
-            if rec is None:
-                continue
-            if visible_only and not self._picture_on_screen(item_id, rec, zoom):
-                skipped.append(item_id)
-                continue
-            self.rescale_picture(item_id, fast)
-        return skipped
+        return _editor.rescale_inserted_pictures(self, fast, visible_only)
 
     # ------------------------------------------------------------------ handles (copy of the component handles)
     def draw_picture_handles(self, item):
@@ -330,96 +167,25 @@ class InsertPictureMixin:
 
     # ------------------------------------------------------------------ editing (copy of the component controls)
     def _picture_edited(self, item_id):
-        """Quick redraw while the user is still editing, full quality shortly after the last edit."""
-        self._render_picture(item_id, fast=True)
-        job = getattr(self, "_picture_hq_job", None)
-        if job:
-            self.after_cancel(job)
-        self._picture_hq_job = self.after(HQ_DELAY_MS, self._picture_hq_pass, item_id)
-        self.show_handles()
+        return _editor._picture_edited(self, item_id)
 
     def _picture_hq_pass(self, item_id):
-        self._picture_hq_job = None
-        rec = getattr(self, "_picture_items", {}).get(item_id)
-        if rec is not None and not rec["hq"]:
-            self.rescale_picture(item_id)
+        return _editor._picture_hq_pass(self, item_id)
 
     def picture_handle_drag(self, x, y):
-        """Rotate / stretch / crop drag of the selected picture. Returns True when it handled the drag."""
-        item = self.selected_item
-        if not self.is_picture(item):
-            return False
-        if self.box_op == "img_rotate":
-            self._picture_rotate_drag(item, x, y)
-        elif self.box_op in ("stretch_h", "stretch_v"):
-            self._picture_stretch_drag(item, x - self.last_x, y - self.last_y)
-        elif self.crop_corner:
-            self._picture_crop_drag(item, x - self.last_x, y - self.last_y)
-        else:
-            return False
-        return True
+        return _editor.picture_handle_drag(self, x, y)
 
     def _picture_rotate_drag(self, item, x, y):
-        rec = self._picture_items[item]
-        cx, cy = self.canvas.coords(item)
-        a = math.atan2(y - cy, x - cx)
-        new = round(self.rot_start - math.degrees(a - self.box_ang)) % 360
-        if new != rec["rot"]:
-            rec["rot"] = new
-            self._picture_edited(item)
+        return _editor._picture_rotate_drag(self, item, x, y)
 
     def _picture_stretch_drag(self, item, dx, dy):
-        """Stretches along one local axis only (right edge = width, bottom edge = height)."""
-        rec = self._picture_items[item]
-        a = math.radians(rec["rot"])
-        s = rec["scale"] * self._zoom_now()
-        w, h = rec["pil"].size
-        l, t, r, b = rec["crop"]
-        if self.box_op == "stretch_h":
-            k = rec["sx"]
-            cur = w * (1 - l - r) * s * k
-            new = max(10.0, cur + dx * math.cos(a) - dy * math.sin(a))
-            rec["sx"] = k * new / cur
-            m = (new - cur) / 2
-            self.canvas.move(item, m * math.cos(a), -m * math.sin(a))
-        else:
-            k = rec["sy"]
-            cur = h * (1 - t - b) * s * k
-            new = max(10.0, cur + dx * math.sin(a) + dy * math.cos(a))
-            rec["sy"] = k * new / cur
-            m = (new - cur) / 2
-            self.canvas.move(item, m * math.sin(a), m * math.cos(a))
-        self._picture_edited(item)
+        return _editor._picture_stretch_drag(self, item, dx, dy)
 
     def _picture_crop_drag(self, item, dx, dy):
-        rec = self._picture_items[item]
-        sxd, syd, _ = CORNERS.get(self.crop_corner, (0, 0, ""))
-        a = math.radians(rec["rot"])
-        lx, ly = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
-        s = rec["scale"] * self._zoom_now()
-        sw, sh = s * rec["sx"], s * rec["sy"]
-        w, h = rec["pil"].size
-        old = rec["crop"]
-        l, t, r, b = old
-        if sxd < 0: l += lx / (w * sw)
-        elif sxd > 0: r -= lx / (w * sw)
-        if syd < 0: t += ly / (h * sh)
-        elif syd > 0: b -= ly / (h * sh)
-        l = max(0, min(l, 0.9 - r)); r = max(0, min(r, 0.9 - l))
-        t = max(0, min(t, 0.9 - b)); b = max(0, min(b, 0.9 - t))
-        ax = ((l - old[0]) - (r - old[2])) * w * sw / 2
-        ay = ((t - old[1]) - (b - old[3])) * h * sh / 2
-        self.canvas.move(item, ax * math.cos(a) + ay * math.sin(a), -ax * math.sin(a) + ay * math.cos(a))
-        rec["crop"] = [l, t, r, b]
-        self._picture_edited(item)
+        return _editor._picture_crop_drag(self, item, dx, dy)
 
     def scale_picture(self, item, factor):
-        """Ctrl + wheel resize of the selected picture (the centre stays where it is)."""
-        rec = self._picture_items.get(item)
-        if rec is None:
-            return
-        rec["scale"] = max(SCALE_MIN, min(SCALE_MAX, rec["scale"] * factor))
-        self._picture_edited(item)
+        return _editor.scale_picture(self, item, factor)
 
     # ------------------------------------------------------------------ right-click: delete
     def _on_picture_right_click(self, event):
@@ -436,108 +202,43 @@ class InsertPictureMixin:
             menu.grab_release()
 
     def _delete_picture(self, item_id):
-        if item_id not in self._picture_items:
-            return
-        if hasattr(self, "begin_change"):
-            self.begin_change()
-        try:
-            self.canvas.delete(item_id)
-        except tk.TclError:
-            pass
-        self._picture_items.pop(item_id, None)
-        if getattr(self, "selected_item", None) == item_id:
-            self.selected_item = None
-            self.show_handles()
-        if hasattr(self, "commit_change"):
-            self.commit_change()
+        return _editor._delete_picture(self, item_id)
 
     # ------------------------------------------------------------------ undo / redo (in memory, no encoding)
     def get_inserted_pictures_snapshot(self):
-        snap = []
-        for item_id, rec in list(getattr(self, "_picture_items", {}).items()):
-            try:
-                x, y = self.canvas.coords(item_id)[:2]
-            except (tk.TclError, ValueError):
-                continue
-            snap.append({"pil": rec["pil"], "x": x, "y": y, "scale": rec["scale"], "crop": list(rec["crop"]),
-                         "sx": rec["sx"], "sy": rec["sy"], "rot": rec["rot"], "cache": rec["cache"]})
-        return snap
+        return _editor.get_inserted_pictures_snapshot(self)
 
     def restore_inserted_pictures_snapshot(self, snap):
-        """x / y (the picture centre) were already converted to the current zoom by history._apply_zoom_xf."""
-        self.clear_inserted_pictures()
-        for p in snap or []:
-            try:
-                self._add_picture_item(p["pil"], p["x"], p["y"], p["scale"], p.get("crop"),
-                                       p.get("sx", 1.0), p.get("sy", 1.0), p.get("rot", 0), p.get("cache"))
-            except Exception:
-                continue
+        return _editor.restore_inserted_pictures_snapshot(self, snap)
 
     # ------------------------------------------------------------------ save / restore (disk)
     @staticmethod
     def _encode_picture(pil_image):
-        buf = io.BytesIO()
-        has_alpha = pil_image.getchannel("A").getextrema()[0] < 255
-        if has_alpha:
-            pil_image.save(buf, format="PNG")
-            kind = "png"
-        else:
-            pil_image.convert("RGB").save(buf, format="JPEG", quality=92)
-            kind = "jpeg"
-        return kind, base64.b64encode(buf.getvalue()).decode("ascii")
+        return _editor._encode_picture(pil_image)
 
     @staticmethod
     def _decode_picture(data):
-        return Image.open(io.BytesIO(base64.b64decode(data))).convert("RGBA")
+        return _editor._decode_picture(data)
 
     def get_inserted_pictures_state(self):
-        """Serialisable list of every inserted picture (stamped with the zoom they were saved at).
-        Each picture is encoded only once; autosaves reuse the cached text."""
-        state = []
-        zoom = self._zoom_now()
-        for item_id, rec in list(getattr(self, "_picture_items", {}).items()):
-            try:
-                x, y = self.canvas.coords(item_id)[:2]
-            except (tk.TclError, ValueError):
-                continue
-            if "enc" not in rec["cache"]:
-                rec["cache"]["enc"] = self._encode_picture(rec["pil"])
-            kind, data = rec["cache"]["enc"]
-            state.append({"x": x, "y": y, "anchor": "center", "zoom": zoom,
-                          "scale": rec["scale"], "crop": list(rec["crop"]), "sx": rec["sx"], "sy": rec["sy"],
-                          "rot": rec["rot"],
-                          "base_w": rec["pil"].width * rec["scale"], "base_h": rec["pil"].height * rec["scale"],
-                          "format": kind, "data": data})
-        return state
+        return _editor.get_inserted_pictures_state(self)
 
     def restore_inserted_pictures_state(self, state):
-        """Replaces all inserted pictures with the saved ones (project load).
-        Pictures saved by the older version (no "anchor": x / y was the top-left corner) are converted."""
-        self.clear_inserted_pictures()
-        zoom = self._zoom_now()
-        for rec in state or []:
-            try:
-                pil = self._decode_picture(rec["data"])
-                z0 = max(0.01, float(rec.get("zoom", zoom)))
-                ratio = zoom / z0
-                scale = float(rec["scale"]) if "scale" in rec else rec["base_w"] / pil.width
-                x, y = rec["x"], rec["y"]
-                if rec.get("anchor") != "center":
-                    x += rec["base_w"] * z0 / 2
-                    y += rec["base_h"] * z0 / 2
-                self._add_picture_item(pil, x * ratio, y * ratio, scale, rec.get("crop"),
-                                       rec.get("sx", 1.0), rec.get("sy", 1.0), rec.get("rot", 0),
-                                       {"enc": (rec.get("format", "png"), rec["data"])})
-            except Exception:
-                continue
+        return _editor.restore_inserted_pictures_state(self, state)
 
     def clear_inserted_pictures(self):
-        old = list(getattr(self, "_picture_items", {}))
-        for item_id in old:
-            try:
-                self.canvas.delete(item_id)
-            except tk.TclError:
-                pass
-        if getattr(self, "selected_item", None) in old:
-            self.selected_item = None
-        self._picture_items = {}
+        return _editor.clear_inserted_pictures(self)
+
+    def _choose_pictures(self):
+        return filedialog.askopenfilenames(title="Select picture(s) to insert", filetypes=PICTURE_FILETYPES)
+
+    def _picture_notice(self, count, failed):
+        if count and hasattr(self, "toast"):
+            self.toast(f"🖼 Inserted {count} picture(s)")
+        if failed:
+            messagebox.showwarning("Insert Picture", "These files could not be opened:\n\n" + "\n".join(failed))
+
+    def _display_picture(self, item, image):
+        photo = ImageTk.PhotoImage(image)
+        self.canvas.itemconfig(item, image=photo)
+        return photo
