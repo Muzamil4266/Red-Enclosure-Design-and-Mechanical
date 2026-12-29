@@ -5,6 +5,7 @@ Core matching algorithms, perceptual hashing, pixel signature verification,
 image quality evaluation, and OS Recycle Bin file management utilities.
 """
 import os
+import red_native as _red
 import stat
 import sys
 import random
@@ -186,32 +187,4 @@ def signatures_match(a, b):
 def find_candidate_clusters(hashes, cancel):
     """Groups paths whose 64-bit phash differs by <= PHASH_MAX_DIST bits.
     Uses 8 byte-chunks (pigeonhole: <= 7 differing bits always leaves one identical chunk), so no all-pairs scan."""
-    parent = {p: p for p in hashes}
-
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    buckets = defaultdict(list)
-    for p, h in hashes.items():
-        for i in range(8):
-            buckets[(i, (h >> (8 * i)) & 0xFF)].append((p, h))
-
-    for members in buckets.values():
-        if cancel.is_set():
-            return []
-        for i in range(len(members)):
-            pi, hi = members[i]
-            for j in range(i + 1, len(members)):
-                pj, hj = members[j]
-                if (hi ^ hj).bit_count() <= PHASH_MAX_DIST:
-                    ra, rb = find(pi), find(pj)
-                    if ra != rb:
-                        parent[ra] = rb
-
-    clusters = defaultdict(list)
-    for p in hashes:
-        clusters[find(p)].append(p)
-    return [c for c in clusters.values() if len(c) > 1]
+    return _red.clusters(hashes, cancel, PHASH_MAX_DIST)

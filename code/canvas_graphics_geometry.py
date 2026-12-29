@@ -1,4 +1,5 @@
 import math
+import red_native as _red
 
 CORNERS = {"cropBL": (-1, 1, "↙"), "cropBR": (1, 1, "↘"), "cropL": (-1, 0, "↔"), "cropR": (1, 0, "↔"),
            "cropT": (0, -1, "↕"), "cropB": (0, 1, "↕")}
@@ -42,68 +43,23 @@ class CanvasGraphicsGeometryMixin:
 
   def cable_ends(self, item):
     """(start_is_bare, end_is_bare): an end is insulated when it touches another cable."""
-    c = self.canvas.coords(item)
-    if len(c) < 4:
-      return (True, True)
-    w = self.stroke_w.get(item, 8.0)
-    out = []
-    for ex, ey in ((c[0], c[1]), (c[-2], c[-1])):
-      touch = False
-      for o in self.canvas.find_withtag("cable_shape"):
-        co = self.canvas.coords(o)
-        if o == item or len(co) < 4:
-          continue
-        dx, dy = co[-2] - co[0], co[-1] - co[1]
-        n = dx * dx + dy * dy
-        t = max(0.0, min(1.0, ((ex - co[0]) * dx + (ey - co[1]) * dy) / n)) if n else 0.0
-        if math.hypot(ex - (co[0] + t * dx), ey - (co[1] + t * dy)) <= (w + self.stroke_w.get(o, w)) / 2 + 1:
-          touch = True
-          break
-      out.append(not touch)
-    return tuple(out)
+    batch = getattr(self, "_red_cables", None)
+    if batch is None or item not in batch:
+      batch = _red.cable_batch(self)
+    return batch.get(item, (True, True))
 
   def box_pts(self, item):
     c = self.canvas.coords(item) if item else []
     return [(c[i], c[i + 1]) for i in range(0, len(c), 2)] if len(c) >= 6 else []
 
   def make_circle_pts(self, x1, y1, x2, y2, steps=36):
-    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-    rx, ry = abs(x2 - x1) / 2, abs(y2 - y1) / 2
-    pts = []
-    for i in range(steps):
-      angle = i * 2 * math.pi / steps
-      pts.extend([cx + rx * math.cos(angle), cy + ry * math.sin(angle)])
-    return pts
+    return _red.shape(self, "circle", x1, y1, x2, y2, steps)
 
   def make_star_pts(self, x1, y1, x2, y2, points=5):
-    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-    outer_r = min(abs(x2 - x1), abs(y2 - y1)) / 2
-    inner_r = outer_r * 0.4
-    pts = []
-    for i in range(2 * points):
-      r = outer_r if i % 2 == 0 else inner_r
-      angle = i * math.pi / points - math.pi / 2
-      pts.extend([cx + r * math.cos(angle), cy + r * math.sin(angle)])
-    return pts
+    return _red.shape(self, "star", x1, y1, x2, y2, points)
 
   def make_spring_pts(self, x1, y1, x2, y2, width=None):
-    dx, dy = x2 - x1, y2 - y1
-    L = math.hypot(dx, dy)
-    if L < 1.0:
-      dx, dy, L = 0.0, 1.0, 1.0
-    ux, uy = dx / L, dy / L
-    rx, ry = uy, -ux
-    R = (width if width is not None else max(12.0, L * 0.35)) / 2
-    k = R * self.SPRING_TILT
-    n = self.SPRING_HALF_TURNS * self.SPRING_STEPS
-    theta_end = self.SPRING_HALF_TURNS * math.pi
-    pts = []
-    for i in range(n + 1):
-      th = theta_end * i / n
-      v = k + (L - 2 * k) * i / n - k * math.cos(th)
-      h = R * math.sin(th)
-      pts.extend([x1 + ux * v + rx * h, y1 + uy * v + ry * h])
-    return pts
+    return _red.shape(self, "spring", x1, y1, x2, y2, width)
 
   def spring_params(self, item):
     p = self.box_pts(item)
@@ -117,22 +73,4 @@ class CanvasGraphicsGeometryMixin:
     return (sx, sy), (ex, ey), W, (ux, uy), (rx, ry), L
 
   def stroke_points(self, item):
-    c = self.canvas.coords(item)
-    pts = [(c[i], c[i + 1]) for i in range(0, len(c) - 1, 2)]
-    if self.is_spring(item):
-      return pts
-    if self.is_shape(item):
-      return pts + pts[:1]
-    if len(pts) < 3:
-      return pts
-    mid = lambda a, b: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    n = 8 if len(pts) < 300 else 3
-    out = [pts[0], mid(pts[0], pts[1])]
-    for i in range(1, len(pts) - 1):
-      a, p, e = mid(pts[i - 1], pts[i]), pts[i], mid(pts[i], pts[i + 1])
-      for k in range(1, n + 1):
-        t = k / n
-        out.append(((1 - t) ** 2 * a[0] + 2 * t * (1 - t) * p[0] + t * t * e[0],
-                    (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * p[1] + t * t * e[1]))
-    out.append(pts[-1])
-    return out
+    return _red.path(self, item)

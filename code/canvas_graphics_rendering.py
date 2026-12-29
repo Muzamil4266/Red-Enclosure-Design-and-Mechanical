@@ -1,4 +1,5 @@
 import math
+import red_native as _red
 from tkinter import filedialog
 from PIL import Image, ImageColor, ImageDraw, ImageGrab, ImageTk
 
@@ -59,6 +60,14 @@ class CanvasGraphicsRenderingMixin:
     return img, min_x, min_y
 
   def refresh_cables(self):
+    previous = getattr(self, "_red_cables", None)
+    self._red_cables = _red.cable_batch(self)
+    try:
+      return self._run_refresh_cables()
+    finally:
+      self._red_cables = previous
+
+  def _run_refresh_cables(self):
     for i in self.canvas.find_withtag("cable_shape"):
       if i not in self.live and self.cable_ends(i) != self.cable_flags.get(i):
         self.aa_render(i)
@@ -156,6 +165,14 @@ class CanvasGraphicsRenderingMixin:
     self.live.clear()
 
   def aa_all(self):
+    previous = getattr(self, "_red_cables", None)
+    self._red_cables = _red.cable_batch(self)
+    try:
+      return self._run_aa_all()
+    finally:
+      self._red_cables = previous
+
+  def _run_aa_all(self):
     self._aa_job = None
     for i in self.stroke_items():
       self.aa_render(i)

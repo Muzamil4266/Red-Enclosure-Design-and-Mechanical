@@ -1,4 +1,4 @@
-import math
+import red_native as _red
 
 class CanvasMouseUtilsMixin:
 
@@ -16,16 +16,8 @@ class CanvasMouseUtilsMixin:
           if -tol <= a <= L + tol and abs(b) <= W / 2 + tol:
             return i
         continue
-      pts = self.stroke_points(i)
-      lim = tol + self.stroke_w.get(i, 2.0) / 2
-      for k in range(len(pts) - 1):
-        x1, y1 = pts[k]
-        x2, y2 = pts[k + 1]
-        dx, dy = x2 - x1, y2 - y1
-        n = dx * dx + dy * dy
-        t = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / n)) if n else 0.0
-        if math.hypot(x - (x1 + t * dx), y - (y1 + t * dy)) <= lim:
-          return i
+      if _red.path(self, i, (x, y, tol + self.stroke_w.get(i, 2.0) / 2)):
+        return i
     for i in self.canvas.find_withtag("current"):
       if i in self.image_refs:
         return i
@@ -34,13 +26,7 @@ class CanvasMouseUtilsMixin:
         return i
     for i in reversed(self.stroke_items()):  # click inside a box/circle/star
       if self.is_shape(i) and not self.is_spring(i):
-        p, inside, j = self.box_pts(i), False, -1
-        for k in range(len(p)):
-          (x1, y1), (x2, y2) = p[k], p[j]
-          if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
-            inside = not inside
-          j = k
-        if inside:
+        if _red.inside(self, i, x, y):
           return i
     return self.pick_picture(x, y, tol)  # pictures sit behind everything, so they are tested last
 
@@ -154,23 +140,10 @@ class CanvasMouseUtilsMixin:
 
     # 1. Strokes first (pen, line, wire, shapes): point-to-segment distance
     for item in self.stroke_items():
-      try:
-        pts = self.stroke_points(item)
-      except Exception:
-        pts = self.box_pts(item)
-      if len(pts) < 2:
-        continue
       reach = r + self.stroke_w.get(item, 2.0) / 2
-      for i in range(len(pts) - 1):
-        x1, y1 = pts[i]
-        x2, y2 = pts[i + 1]
-        dx, dy = x2 - x1, y2 - y1
-        n = dx * dx + dy * dy
-        t = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / n)) if n else 0.0
-        if math.hypot(x - (x1 + t * dx), y - (y1 + t * dy)) <= reach:
-          self.remove_item(item)
-          hit_stroke = True
-          break
+      if _red.path(self, item, (x, y, reach)):
+        self.remove_item(item)
+        hit_stroke = True
 
     # 2. Components and texts only when no drawing was hit, so erasing a wire never removes the component under it
     if hit_stroke:
