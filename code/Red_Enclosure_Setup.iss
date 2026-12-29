@@ -22,7 +22,7 @@ UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 OutputDir=dist
 OutputBaseFilename=Red_Enclosure_Setup
-Compression=lzma2/normal
+Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
@@ -40,14 +40,3 @@ Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; Flags: nowait pos
 
 ; User data in %LOCALAPPDATA%\Red Enclosure is NOT touched by uninstall/update.
 
-[Code]
-// Remove the broken entry left by the old self-installer, so only ONE
-// "Red Enclosure" shows in Installed apps (the Inno one, which uninstalls properly).
-procedure CurStepChanged(CurStep: TSetupStep);
-begin
-  if CurStep = ssInstall then
-  begin
-    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\RedEnclosure');
-    DeleteFile(ExpandConstant('{app}\uninstall.ps1'));
-  end;
-end;
