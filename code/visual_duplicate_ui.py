@@ -7,19 +7,18 @@ and interactive card selection grid.
 import os
 import sys
 import queue
-import random
 import threading
 from bisect import bisect_right
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
+import _red_workers as _workers
 import tkinter as tk
 from tkinter import filedialog, ttk, messagebox
 import customtkinter as ctk
-from PIL import Image, ImageTk, ImageOps
+from PIL import Image, ImageTk
 
 from visual_dup_engine import (
     FAIL_HINT, recycle_file, summarize_failures, short_name, fmt_res,
-    flatten_to_gray, pixel_signature, signatures_match, find_candidate_clusters, phash64
+    find_candidate_clusters, image_hash, verify_cluster
 )
 
 BTN_FONT = dict(size=13, weight="bold")
@@ -204,115 +203,23 @@ class VisualDuplicateCleanerUI:
         self.update_found_label()
         self.update_selected_count()
 
-    def get_image_quality_score(self, file_path):
-        try:
-            file_size = os.path.getsize(file_path)
-            with Image.open(file_path) as img:
-                w, h = img.size
-            return (w * h, file_size)
-        except Exception:
-            return (0, 0)
-
     def hash_one(self, path):
-        """Stage 1 fingerprint: 64-bit phash as an int (None if the file cannot be read)."""
-        if self.cancel.is_set():
-            return path, None
-        try:
-            with Image.open(path) as img:
-                try:
-                    img.draft("RGB", (256, 256))
-                except Exception:
-                    pass
-                img = ImageOps.exif_transpose(img)
-                return path, phash64(flatten_to_gray(img))
-        except Exception:
-            return path, None
+        return _workers.hash_one(self, path)
 
     def verify_cluster(self, paths):
-        """Stage 2: keeps only images that really match the best-quality image of the cluster."""
-        scored = {}
-        sigs = {}
-        for p in paths:
-            try:
-                sigs[p] = pixel_signature(p)
-                scored[p] = self.get_image_quality_score(p)
-            except Exception:
-                continue
-        remaining = sorted(sigs, key=lambda p: scored[p], reverse=True)
-        random.shuffle(remaining)
-        remaining.sort(key=lambda p: scored[p], reverse=True)
-        groups = []
-        while remaining:
-            anchor = remaining.pop(0)
-            members, rest = [anchor], []
-            for p in remaining:
-                (members if signatures_match(sigs[anchor], sigs[p]) else rest).append(p)
-            remaining = rest
-            if len(members) > 1:
-                groups.append({
-                    "original": members[0],
-                    "original_score": scored[members[0]],
-                    "duplicates": [(p, scored[p]) for p in members[1:]],
-                })
-        return groups
+        return _workers.verify_cluster(paths, self.cancel)
 
     def scan_worker(self):
         try:
-            image_paths = []
-            for root_dir, _, files in os.walk(self.selected_folder):
-                if self.cancel.is_set():
-                    return
-                for file in files:
-                    if file.lower().endswith(self.supported_extensions):
-                        image_paths.append(os.path.join(root_dir, file))
-
-            total = len(image_paths)
-            if total == 0:
-                self.msg_q.put(("empty",))
-                return
-            self.msg_q.put(("progress", 0, total, "Scanning image content"))
-
-            hashes = {}
-            workers = max(2, min(6, os.cpu_count() or 2))
-            done = 0
-            with ThreadPoolExecutor(max_workers=workers) as ex:
-                for path, h in ex.map(self.hash_one, image_paths):
-                    if self.cancel.is_set():
-                        return
-                    done += 1
-                    if h is not None:
-                        hashes[path] = h
-                    if done % 5 == 0 or done == total:
-                        self.msg_q.put(("progress", done, total, "Scanning image content"))
-
-            clusters = find_candidate_clusters(hashes, self.cancel)
-            groups = []
-            n_clusters = len(clusters)
-            if n_clusters:
-                self.msg_q.put(("progress", 0, n_clusters, "Verifying matches"))
-            for i, cluster in enumerate(clusters, start=1):
-                if self.cancel.is_set():
-                    return
-                groups.extend(self.verify_cluster(cluster))
-                if i % 3 == 0 or i == n_clusters:
-                    self.msg_q.put(("progress", i, n_clusters, "Verifying matches"))
-            self.msg_q.put(("groups", groups, total))
-        except Exception as e:
-            self.msg_q.put(("error", str(e)))
+            _workers.scan(self)
+        except Exception as error:
+            self.msg_q.put(("error", str(error)))
 
     def delete_worker(self, paths):
-        ok, failed = [], []
-        total = len(paths)
-        for i, p in enumerate(paths, start=1):
-            if self.cancel.is_set():
-                break
-            good, why = recycle_file(p)
-            if good:
-                ok.append(p)
-            else:
-                failed.append((p, why))
-            self.msg_q.put(("progress", i, total, "Moving to Recycle Bin"))
-        self.msg_q.put(("del_done", ok, failed))
+        try:
+            _workers.recycle_selected(self, paths)
+        except Exception as error:
+            self.msg_q.put(("error", str(error)))
 
     def _ensure_polling(self):
         if self._poll_job is None:

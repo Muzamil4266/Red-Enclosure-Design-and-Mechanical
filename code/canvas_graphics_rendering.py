@@ -8,118 +8,14 @@ AA = 4
 class CanvasGraphicsRenderingMixin:
 
   def wire_image(self, item):
-    """Red insulated copper wire: bare copper tips at free ends, insulation to the end where it touches another wire."""
-    co = self.canvas.coords(item)
-    if len(co) < 4:
-      return None
-    x1, y1, x2, y2 = co[0], co[1], co[-2], co[-1]
-    L = math.hypot(x2 - x1, y2 - y1)
-    bare = self.cable_ends(item)
-    self.cable_flags[item] = bare
-    if L < 4:
-      return None
-    w = max(3.0, self.stroke_w.get(item, 8.0))
-    tip = min(w * 5, L / 3)
-    ux, uy = (x2 - x1) / L, (y2 - y1) / L
-    nx, ny = -uy, ux
-    a, b = (tip if bare[0] else 0), L - (tip if bare[1] else 0)
-    pad = w / 2 + 3
-    min_x, min_y = min(x1, x2) - pad, min(y1, y2) - pad
-    W, H = int(max(x1, x2) + pad - min_x) + 1, int(max(y1, y2) + pad - min_y) + 1
-    if W > 2000 or H > 2000:
-      return None
-    ss = AA
-    while ss > 1 and W * H * ss * ss > 5_000_000:
-      ss -= 1
-    img = Image.new("RGBA", (W * ss, H * ss), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    P = lambda t, o: ((x1 + ux * t + nx * o - min_x) * ss, (y1 + uy * t + ny * o - min_y) * ss)
-
-    def rect(t0, t1, o0, o1, fill):
-      d.polygon([P(t0, o0), P(t1, o0), P(t1, o1), P(t0, o1)], fill=fill)
-
-    ch = w * 0.225  # copper half-thickness
-    for on, t0, t1 in ((bare[0], 0, a + 1), (bare[1], b - 1, L)):
-      if on:
-        rect(t0, t1, -ch, ch, (206, 131, 92, 255))
-        rect(t0, t1, -ch * 0.8, -ch * 0.15, (250, 200, 150, 255))
-        rect(t0, t1, ch * 0.4, ch, (185, 126, 96, 255))
-    base = ImageColor.getrgb(self.canvas.itemcget(item, "fill"))[:3]
-    red = base + (255,)
-    light = tuple(int(v + (255 - v) * 0.3) for v in base) + (255,)
-    dark = tuple(int(v * 0.78) for v in base) + (255,)
-    rect(a, b, -w / 2, w / 2, red)
-    for on, t in ((bare[0], a), (bare[1], b)):
-      if not on:
-        x, y = P(t, 0)
-        r = w / 2 * ss
-        d.ellipse((x - r, y - r, x + r, y + r), fill=red)
-    rect(a, b, -w * 0.42, -w * 0.12, light)
-    rect(a, b, w * 0.2, w * 0.5, dark)
-    img = img.resize((W, H), Image.Resampling.LANCZOS)
-    return img, min_x, min_y
+    return _red.wire_image(self, item)
 
   def refresh_cables(self):
-    previous = getattr(self, "_red_cables", None)
-    self._red_cables = _red.cable_batch(self)
-    try:
-      return self._run_refresh_cables()
-    finally:
-      self._red_cables = previous
+    _red.redraw(self, False)
 
-  def _run_refresh_cables(self):
-    for i in self.canvas.find_withtag("cable_shape"):
-      if i not in self.live and self.cable_ends(i) != self.cable_flags.get(i):
-        self.aa_render(i)
 
   def aa_image(self, item):
-    c = self.canvas
-    if "cable_shape" in c.gettags(item):
-      return self.wire_image(item)
-    pts = self.stroke_points(item)
-    if len(pts) < 2:
-      return None
-    w = max(1.5, self.stroke_w.get(item, 1.0))
-    pad = w / 2 + 2
-    min_x = min(p[0] for p in pts) - pad
-    min_y = min(p[1] for p in pts) - pad
-    max_x = max(p[0] for p in pts) + pad
-    max_y = max(p[1] for p in pts) + pad
-    
-    W = int(max_x - min_x) + 1
-    H = int(max_y - min_y) + 1
-    
-    if W < 8 or H < 8:
-      return None
-
-    if W > 2000 or H > 2000:
-      return None
-
-    ss = AA
-    while ss > 1 and W * H * ss * ss > 5_000_000:
-      ss -= 1
-      
-    try:
-      mask = Image.new("L", (max(1, W * ss), max(1, H * ss)), 0)
-      d = ImageDraw.Draw(mask)
-      
-      sp = [((x - min_x) * ss, (y - min_y) * ss) for x, y in pts]
-      scaled_w = w
-
-      d.line(sp, fill=255, width=max(1, round(scaled_w * ss)), joint="curve")
-      r = scaled_w * ss / 2
-      if len(sp) > 0:
-        for ex, ey in (sp[0], sp[-1]):
-          d.ellipse((ex - r, ey - r, ex + r, ey + r), fill=255)
-          
-      mask = mask.resize((max(1, W), max(1, H)), Image.Resampling.BILINEAR)
-      opt = "outline" if self.is_shape(item) and not self.is_spring(item) else "fill"
-      color_val = ImageColor.getrgb(c.itemcget(item, opt))
-      img = Image.new("RGBA", (max(1, W), max(1, H)), color_val + (0,))
-      img.putalpha(mask)
-      return img, min_x, min_y
-    except Exception:
-      return None
+    return _red.aa_image(self, item)
 
   def aa_render(self, item):
     c = self.canvas
@@ -165,17 +61,8 @@ class CanvasGraphicsRenderingMixin:
     self.live.clear()
 
   def aa_all(self):
-    previous = getattr(self, "_red_cables", None)
-    self._red_cables = _red.cable_batch(self)
-    try:
-      return self._run_aa_all()
-    finally:
-      self._red_cables = previous
+    _red.redraw(self, True)
 
-  def _run_aa_all(self):
-    self._aa_job = None
-    for i in self.stroke_items():
-      self.aa_render(i)
 
   def schedule_aa_all(self):
     if self._aa_job:
@@ -277,44 +164,11 @@ class CanvasGraphicsRenderingMixin:
       self.draw_handle(ex, ey, "↕", "spring_len", 9)
 
   def _pyramid_level(self, ref, cw0, ch0, tw, th):
-    """Smallest half-size copy of the photo that is still clearly larger than the size we need on screen."""
-    img = ref["pil_img"]
-    pyr = ref.get("_pyr")
-    if pyr is None or pyr.get("src") is not img:
-      pyr = ref["_pyr"] = {"src": img, 0: img}
-    j = 0
-    while cw0 / 2 ** (j + 1) >= tw * 1.5 and ch0 / 2 ** (j + 1) >= th * 1.5 and min(img.size) / 2 ** (j + 1) >= 32:
-      j += 1
-    for k in range(1, j + 1):
-      if k not in pyr:
-        pyr[k] = pyr[k - 1].reduce(2)
-    return pyr[j]
+    return _red.pyramid(ref, cw0, ch0, tw, th)
 
   def render_image(self, item_id):
     ref = self.image_refs[item_id]
-    s = self.item_scales[item_id] * ref.get("base", 1.0)
-    img = ref["pil_img"]
-    crop = ref.get("crop", [0.0, 0.0, 0.0, 0.0])
-    W0, H0 = img.size
-    if any(crop):
-      cw0 = int((1 - crop[2]) * W0) - int(crop[0] * W0)
-      ch0 = int((1 - crop[3]) * H0) - int(crop[1] * H0)
-    else:
-      cw0, ch0 = W0, H0
-    tw = max(10, int(cw0 * s * ref.get("sx", 1.0)))
-    th = max(10, int(ch0 * s * ref.get("sy", 1.0)))
-
-    src = self._pyramid_level(ref, cw0, ch0, tw, th)  # half-size copy when zoomed out: much faster than resizing the full photo
-    if any(crop):
-      sw, sh = src.size
-      src = src.crop((int(crop[0] * sw), int(crop[1] * sh), int((1 - crop[2]) * sw), int((1 - crop[3]) * sh)))
-
-    fast = self._skip_aa
-    img = src.resize((tw, th), Image.Resampling.BILINEAR if fast else Image.Resampling.LANCZOS)
-    ang = self.item_rotations[item_id] % 360
-    if ang:
-      img = img.rotate(ang, expand=True, resample=Image.Resampling.NEAREST if fast else Image.Resampling.BICUBIC)
-    ref["tk_img"] = ImageTk.PhotoImage(img)
+    ref["tk_img"] = ImageTk.PhotoImage(_red.component(self, item_id))
     self.canvas.itemconfig(item_id, image=ref["tk_img"])
     if item_id == self.selected_item:
       self.show_handles()
@@ -328,23 +182,7 @@ class CanvasGraphicsRenderingMixin:
     c = self.canvas
     c.delete("handle")
     c.delete("hover_name")
-    box = c.bbox("all")
-    if box:
-      x0, y0 = max(0, int(box[0]) - 20), max(0, int(box[1]) - 20)
-      x1, y1 = int(box[2]) + 20, int(box[3]) + 20
-      w, h = c.winfo_width(), c.winfo_height()
-      if w <= 0 or h <= 0:
-        w, h = 1200, 800
-      
-      sr = [float(v) for v in str(c.cget("scrollregion")).split()]
-      out = Image.new("RGB", (x1 - x0, y1 - y0), c.cget("bg"))
-      for ty in range(y0, y1, h):
-        for tx in range(x0, x1, w):
-          c.yview_moveto((ty - sr[1]) / (sr[3] - sr[1]))
-          self.update()
-          tile = ImageGrab.grab((c.winfo_rootx(), c.winfo_rooty(), c.winfo_rootx() + w, c.winfo_rooty() + h))
-          out.paste(tile, (int(c.canvasx(0)) - x0, int(c.canvasy(0)) - y0))
-      
-      out.save(path, "PDF", resolution=100.0)
-      c.yview_moveto(-sr[1] / (sr[3] - sr[1]))
-    self.show_handles()
+    try:
+      _red.export_pdf(self, path)
+    finally:
+      self.show_handles()
