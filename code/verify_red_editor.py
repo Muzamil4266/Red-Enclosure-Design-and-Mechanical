@@ -29,6 +29,10 @@ class Canvas:
             return lambda *args, **kwargs: None
         raise AttributeError(name)
 
+    def insert(self, i, index, pair):
+        assert index == "end" and len(pair)==2
+        self.objects[i][1].extend(pair)
+
     def coords(self, i, *args):
         if args:
             self.objects[i][1] = list(args)

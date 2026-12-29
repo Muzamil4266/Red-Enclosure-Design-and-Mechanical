@@ -488,7 +488,7 @@ class SidebarUIMixin:
     i = self._vl_hit(event.x, event.y)
     if i is not None:
       name = self._names[i]
-      self.add_component_recorded(name, EMBEDDED_COMPONENTS[name])
+      self.add_component_recorded(name, EMBEDDED_COMPONENTS.raw(name))
 
   def _vl_context(self, event):
     i = self._vl_hit(event.x, event.y)

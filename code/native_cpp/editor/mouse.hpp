@@ -144,10 +144,9 @@ void on_canvas_drag(O a, O event) {
             a.attr("temp_line_id") =
                 a.attr(mode == "cable" ? "new_cable_line" : "new_pen_line")(sx, sy, x, y);
     } else if (mode == "draw" && yes(line)) {
-        L points = c.attr("coords")(line);
-        points.append(x);
-        points.append(y);
-        c.attr("coords")(line, *points);
+        // Tk accepts coordinate pairs at the end of an existing line.
+        // Preserve a single canvas item and avoid copying the entire path through Python.
+        c.attr("insert")(line, "end", py::make_tuple(x,y));
     } else if ((mode == "straight_line" || mode == "cable") && yes(line)) {
         O p = c.attr("coords")(line);
         c.attr("coords")(line, at(p, 0), at(p, 1), x, y);
