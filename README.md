@@ -1,10 +1,10 @@
-Enclosure
+Red Enclosure
 
 **A Windows desktop workspace for planning electronic enclosures, arranging components and drawing wiring layouts.**
 
 Use real component images to sketch where parts will sit, draw cable routes, and add labels or a parts table. Save an editable project for later or export a PDF to share with someone assembling the enclosure.
 
-![Enclosure main workspace](Main%20workspace.png)
+![Red Enclosure main workspace](Main%20workspace.png)
 
 [First project](#your-first-project) · [Offline use](#what-works-offline) · [Source setup](#run-from-source) · [Build an installer](#build-a-windows-installer) · [Troubleshooting](#troubleshooting)
 
@@ -12,7 +12,7 @@ Use real component images to sketch where parts will sit, draw cable routes, and
 
 If you have a packaged build, run `Red_Enclosure_Setup.exe` and follow the wizard. Launch **Enclosure** from the Start menu or desktop. The installer includes the Python runtime and compiled C++ engines. You do not need a development environment to run it.
 
-For a portable build, keep `Enclosure.exe` and its adjacent `_internal` directory together. Copy the entire folder when moving it to another computer.
+For a portable build, keep `Red Enclosure.exe` and its adjacent `_internal` directory together. Copy the entire folder when moving it to another computer.
 
 ## Your first project
 
@@ -39,7 +39,7 @@ The canvas is a visual planning tool. Verify physical dimensions, clearances and
 <details>
 <summary>View the More Tools panel</summary>
 
-![Enclosure More Tools panel](More%20Tools.png)
+![Red Enclosure More Tools panel](More%20Tools.png)
 
 </details>
 
